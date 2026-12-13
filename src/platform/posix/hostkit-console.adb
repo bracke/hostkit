@@ -1,10 +1,10 @@
---  Linux and macOS: no console is created for a program, so there is none to
---  give up.
+--  Linux and macOS: a program has standard streams from whoever started it,
+--  and no console windows; nothing to do.
 package body Hostkit.Console is
 
-   procedure Release_Unshared_Console is
+   procedure Attach_To_Parent_Console is
    begin
       null;
-   end Release_Unshared_Console;
+   end Attach_To_Parent_Console;
 
 end Hostkit.Console;

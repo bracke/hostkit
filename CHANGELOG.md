@@ -17,13 +17,14 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
-- **`Hostkit.Console.Release_Unshared_Console`**: a windowed program built for
-  Windows' console subsystem and started from Explorer, the Start menu or a
-  shortcut gets a console window of its own beside its real one. Called first
-  thing, this detaches from that console when the program is its only process
-  (GetConsoleProcessList), which closes the window, and reopens the standard
-  streams on NUL so later writes still succeed. A console shared with a shell
-  is kept, so --help and errors still reach it. Nothing on Linux and macOS.
+- **`Hostkit.Console.Attach_To_Parent_Console`**: a windowed program linked
+  for Windows' GUI subsystem (`-mwindows`) gets no console window, and so no
+  flash of one, when started from Explorer or the Start menu -- but its
+  standard streams have no handle. Called first thing, this connects each
+  missing standard output and error to the parent's console (AttachConsole,
+  then CONOUT$), so --help and errors reach the shell it was run from, or to
+  NUL when there is none; missing standard input goes to NUL. Streams
+  redirected to a file or pipe are left alone. Nothing on Linux and macOS.
 
 - **`Hostkit.Mounts.Is_Network (Filesystem_Type, Mount_Point)`** and
   **`Hostkit.Mounts.Filesystem_Root`**: whether a mount reaches across the
