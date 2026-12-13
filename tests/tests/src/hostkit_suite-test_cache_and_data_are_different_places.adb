@@ -7,11 +7,23 @@ is
    Cache  : constant String := Hostkit.Fs.Cache_Directory;
    Data   : constant String := Hostkit.Fs.Application_Data_Directory;
    Config : constant String := Hostkit.Fs.Config_Directory;
+   Logs   : constant String := Hostkit.Fs.Log_Directory;
 begin
    if Hostkit.Host.Current = Hostkit.Host.Unsupported then
       Assert (Cache = "", "a host with no answer says so");
       Assert (Config = "", "for configuration too");
+      Assert (Logs = "", "and for logs");
       return;
+   end if;
+
+   --  Logs: never with what the user chose, nor roaming with the data. Only
+   --  Windows keeps them with the cache (both in %LOCALAPPDATA%).
+   Assert (Logs /= "", "this host names a log directory");
+   Assert (Logs /= Config and then Logs /= Data, "logs are kept apart from data and configuration, got '" & Logs & "'");
+   if Hostkit.Host.Current = Hostkit.Host.Windows then
+      Assert (Logs = Cache, "Windows keeps logs in %LOCALAPPDATA%, got '" & Logs & "'");
+   else
+      Assert (Logs /= Cache, "logs are not a cache to be cleared, got '" & Logs & "'");
    end if;
 
    Assert (Cache /= "", "this host names a cache directory, got '" & Cache & "'");

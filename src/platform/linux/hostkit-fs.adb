@@ -1151,6 +1151,19 @@ package body Hostkit.Fs is
       return (if Home = "" then "" else Home & "/.config");
    end Config_Directory;
 
+   --  $XDG_STATE_HOME: "state data that should persist between restarts ...
+   --  actions history (logs, ...)" in the base directory specification.
+   function Log_Directory return String is
+      Home : constant String := Home_Directory;
+   begin
+      if Ada.Environment_Variables.Exists ("XDG_STATE_HOME")
+        and then Ada.Environment_Variables.Value ("XDG_STATE_HOME") /= ""
+      then
+         return Ada.Environment_Variables.Value ("XDG_STATE_HOME");
+      end if;
+      return (if Home = "" then "" else Home & "/.local/state");
+   end Log_Directory;
+
    function Temp_Directory return String is separate;
 
    function Create_Temporary_Directory (Prefix : String) return String is separate;

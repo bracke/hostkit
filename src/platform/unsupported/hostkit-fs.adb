@@ -310,6 +310,11 @@ package body Hostkit.Fs is
       return "";
    end Config_Directory;
 
+   function Log_Directory return String is
+   begin
+      return "";
+   end Log_Directory;
+
    function Temp_Directory return String is
    begin
       if Ada.Environment_Variables.Exists ("TMPDIR")

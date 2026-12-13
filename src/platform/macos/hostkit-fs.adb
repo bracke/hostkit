@@ -1134,6 +1134,13 @@ package body Hostkit.Fs is
       return Application_Data_Directory;
    end Config_Directory;
 
+   --  ~/Library/Logs, which Console.app lists under Log Reports.
+   function Log_Directory return String is
+      Home : constant String := Home_Directory;
+   begin
+      return (if Home = "" then "" else Home & "/Library/Logs");
+   end Log_Directory;
+
    function Temp_Directory return String is separate;
 
    function Create_Temporary_Directory (Prefix : String) return String is separate;

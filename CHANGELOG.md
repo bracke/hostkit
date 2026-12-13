@@ -17,6 +17,12 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Fs.Log_Directory`**: where this host keeps per-user logs --
+  `$XDG_STATE_HOME` (else `~/.local/state`) on Linux, `~/Library/Logs` on
+  macOS, `%LOCALAPPDATA%` on Windows; "" where the host will not say. A
+  windowed program has nowhere else to report: on Windows and macOS its
+  standard error goes nowhere.
+
 - **`Hostkit.Spawn.Observe_Exit`**: whether a child has terminated, without
   collecting it -- waitid with WNOWAIT on Linux and macOS (the process id stays
   reserved until `Wait`), a zero-timeout wait on the process handle on Windows

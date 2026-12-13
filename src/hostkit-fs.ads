@@ -896,6 +896,20 @@ package Hostkit.Fs is
    --  @return The directory, or "" where the host will not say.
    function Config_Directory return String;
 
+   --  Where this host keeps per-user logs -- what a program wrote down about
+   --  what went wrong, for the user (or whoever helps them) to read later.
+   --  A windowed program started from a menu has nowhere else to say it: on
+   --  Windows and macOS its standard error goes nowhere.
+   --
+   --  Each host has its own place for this, apart from data and cache:
+   --  $XDG_STATE_HOME (else ~/.local/state) on Linux, which the base directory
+   --  specification names for logs; ~/Library/Logs on macOS, where Console.app
+   --  lists them; %LOCALAPPDATA% on Windows, not the roaming %APPDATA%, since
+   --  one machine's errors are no use copied to another.
+   --
+   --  @return The directory, or "" where the host will not say.
+   function Log_Directory return String;
+
    function Temp_Directory return String;
 
    --  Create a private temporary directory under Temp_Directory.

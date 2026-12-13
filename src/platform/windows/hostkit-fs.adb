@@ -1323,6 +1323,12 @@ package body Hostkit.Fs is
       return Application_Data_Directory;
    end Config_Directory;
 
+   --  LOCALAPPDATA, as for a cache: a machine's errors stay on that machine.
+   function Log_Directory return String is
+   begin
+      return Cache_Directory;
+   end Log_Directory;
+
    function Temp_Directory return String is
       Buf : aliased Wide_String (1 .. 1024) := [others => Wide_Character'Val (0)];
       N   : constant C_DWord := Get_Temp_Path (C_DWord (Buf'Length), Buf'Address);
