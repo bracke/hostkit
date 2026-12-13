@@ -17,9 +17,11 @@ package Hostkit.Console is
    --
    --  On Windows, when GetConsoleProcessList reports this process as the only
    --  one on its console, FreeConsole detaches it and the window closes; then
-   --  standard input, output and error are reopened on the null device (NUL),
-   --  so a later write -- a message to standard error, say -- succeeds and goes
-   --  nowhere rather than failing on a handle that no longer exists. A console
+   --  each of standard input, output and error that was the console is
+   --  reopened on the null device (NUL), so a later write -- a message to
+   --  standard error, say -- succeeds and goes nowhere rather than failing on
+   --  a handle that no longer exists. One redirected to a file or a pipe is
+   --  left as it is. A console
    --  shared with a shell or another process is kept, so --help, --version and
    --  errors still reach the shell that started the program. The window still
    --  shows briefly at start: Windows opens it before the program runs, and
