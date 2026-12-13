@@ -56,6 +56,11 @@ private package Hostkit.Posix_Abi is
    --  waitpid's WCONTINUED: 8 here, 0x10 on macOS.
    WCONTINUED : constant Interfaces.C.int := 8;
 
+   --  waitid terminal observation without reaping; siginfo_t's si_pid slot.
+   WEXITED : constant Interfaces.C.int := 4;
+   WNOWAIT : constant Interfaces.C.int := 16#0100_0000#;
+   Siginfo_Pid_Index : constant := 4;
+
    --  Whether a wait status (WIFCONTINUED) says a stopped child was resumed.
    --  glibc gives it as the whole status word 0xFFFF.
    --

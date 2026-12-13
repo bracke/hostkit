@@ -599,6 +599,33 @@ package body Hostkit.Spawn is
    -- Wait --
    ----------
 
+   function Observe_Exit (Item : Process_Handle; Exited : out Boolean) return Boolean is
+      --  Both supported 64-bit POSIX ABIs fit siginfo_t in 128 bytes and
+      --  require long alignment. Only si_pid is read; its offset is host-specific.
+      type Wait_Info is array (0 .. 31) of aliased C_Int
+        with Convention => C, Alignment => Interfaces.C.long'Alignment;
+      function Waitid (Kind : C_Int; Id : Interfaces.C.unsigned; Info : System.Address; Flags : C_Int) return C_Int
+        with Import => True, Convention => C, External_Name => "waitid";
+      Info : aliased Wait_Info := [others => 0];
+      Answer : C_Int;
+   begin
+      Exited := False;
+      if not Is_Valid (Item) then
+         return False;
+      end if;
+      loop
+         Answer := Waitid
+           (1, Interfaces.C.unsigned (Item.Id), Info'Address,
+            WNOHANG + Hostkit.Posix_Abi.WEXITED + Hostkit.Posix_Abi.WNOWAIT);
+         exit when Answer >= 0 or else Errno /= E_Intr;
+      end loop;
+      if Answer /= 0 then
+         return False;
+      end if;
+      Exited := Info (Hostkit.Posix_Abi.Siginfo_Pid_Index) = C_Int (Item.Id);
+      return True;
+   end Observe_Exit;
+
    function Wait
      (Item   : Process_Handle;
       Mode   : Wait_Mode;

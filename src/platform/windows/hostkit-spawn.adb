@@ -493,6 +493,26 @@ package body Hostkit.Spawn is
    -- Wait --
    ----------
 
+   function Observe_Exit (Item : Process_Handle; Exited : out Boolean) return Boolean is
+      Answer : C_DWord;
+   begin
+      --  A zero-duration kernel wait observes the process object without
+      --  closing its handle or releasing the owned Job Object.
+      Exited := False;
+      if not Is_Valid (Item) then
+         return False;
+      end if;
+      Answer := Wait_For_Single_Object
+        (System.Storage_Elements.To_Address (System.Storage_Elements.Integer_Address (Item.Id)), 0);
+      if Answer = Wait_Timeout then
+         return True;
+      elsif Answer = 0 then
+         Exited := True;
+         return True;
+      end if;
+      return False;
+   end Observe_Exit;
+
    function Wait
      (Item   : Process_Handle;
       Mode   : Wait_Mode;

@@ -536,6 +536,8 @@ package body Hostkit_Suite is
    --  A group whose leader ends well takes what it left running with it:
    --  a program sent to the background does not run on after it.
    procedure Test_Group_Ends_With_Leader (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+   procedure Test_Spawn_Observation_Preserves_Wait
+     (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
    procedure Test_Spawn_Group_Release_Ends_Descendants
      (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
@@ -1092,6 +1094,9 @@ package body Hostkit_Suite is
          "process : stopped as a group, a program takes what it started with it");
       Register_Routine
         (T, Test_Group_Ends_With_Leader'Access, "process : a group's leader ending ends what it left running");
+      Register_Routine
+        (T, Test_Spawn_Observation_Preserves_Wait'Access,
+         "spawn : observing exit preserves the child for cleanup and wait");
       Register_Routine
         (T, Test_Spawn_Group_Release_Ends_Descendants'Access,
          "spawn : releasing a Windows group ends what its leader left running");

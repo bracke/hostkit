@@ -17,6 +17,13 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Spawn.Observe_Exit`**: whether a child has terminated, without
+  collecting it -- waitid with WNOWAIT on Linux and macOS (the process id stays
+  reserved until `Wait`), a zero-timeout wait on the process handle on Windows
+  (handle and Job Object untouched). A caller can end what the child's group
+  left running before `Wait` reaps the leader. Stops and continuations are not
+  termination.
+
 - **`Hostkit.Console.Attach_To_Parent_Console`**: a windowed program linked
   for Windows' GUI subsystem (`-mwindows`) gets no console window, and so no
   flash of one, when started from Explorer or the Start menu -- but its

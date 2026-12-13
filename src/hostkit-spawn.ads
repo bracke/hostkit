@@ -351,6 +351,20 @@ package Hostkit.Spawn is
       Mode   : Wait_Mode;
       Result : out Status) return Boolean;
 
+   --  Observe termination without collecting the child. On POSIX, waitid
+   --  with WNOWAIT keeps its process id reserved until Wait collects it;
+   --  Windows keeps the process handle open. Stops and continuations are
+   --  not termination. This lets a caller clean an owned group before reap.
+   --  False means the host could not answer; Exited is then False. Do not
+   --  signal by process/group id after another caller has collected it.
+   --
+   --  @param Item Process to ask about.
+   --  @param Exited Whether it has terminated; False when the host could not
+   --         answer.
+   --  @return True when the host answered. False means the handle was invalid
+   --          or the host has no way to observe without collecting.
+   function Observe_Exit (Item : Process_Handle; Exited : out Boolean) return Boolean;
+
    --  Release a handle after its process has finished and been collected by Wait.
    --  Windows closes the owned process handle and, for Group_New, ends any
    --  descendants left in its Job Object; POSIX has no handle left after

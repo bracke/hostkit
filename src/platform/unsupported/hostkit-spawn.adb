@@ -35,6 +35,14 @@ package body Hostkit.Spawn is
       return Spawn_Failed;
    end Start;
 
+   function Observe_Exit (Item : Process_Handle; Exited : out Boolean) return Boolean is
+      pragma Unreferenced (Item);
+   begin
+      --  This host has no process observation service.
+      Exited := False;
+      return False;
+   end Observe_Exit;
+
    function Wait
      (Item   : Process_Handle;
       Mode   : Wait_Mode;
