@@ -58,6 +58,7 @@ interface. The question to ask of a new subprogram is:
 | `Hostkit.Descriptors` | Pipes, duplication, inheritance, non-blocking mode, and reads that tell end-of-file from would-block |
 | `Hostkit.Pty` | Terminals for a child that did not inherit one -- a pseudo-terminal, or a pseudo-console where that is what the host has |
 | `Hostkit.Terminal_Control` | Terminal modes, window size, the foreground process group, and whether an interrupt reaches a program that is busy |
+| `Hostkit.Console` | Giving up a console window Windows opened for a windowed program started from the desktop; nothing on Linux and macOS |
 | `Hostkit.Locks` | Advisory file locks |
 | `Hostkit.Lease_Files` | No-follow, identity-bound lease files combining process-held locks with durable positioned I/O |
 | `Hostkit.Regular_Files` | Opening a file only when the opened descriptor is a regular file (optionally refusing a final link), creating one exclusively past GNAT's Windows path limit, and writing holes into a sparse copy |

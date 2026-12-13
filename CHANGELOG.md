@@ -17,6 +17,14 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Console.Release_Unshared_Console`**: a windowed program built for
+  Windows' console subsystem and started from Explorer, the Start menu or a
+  shortcut gets a console window of its own beside its real one. Called first
+  thing, this detaches from that console when the program is its only process
+  (GetConsoleProcessList), which closes the window, and reopens the standard
+  streams on NUL so later writes still succeed. A console shared with a shell
+  is kept, so --help and errors still reach it. Nothing on Linux and macOS.
+
 - **`Hostkit.Mounts.Is_Network (Filesystem_Type, Mount_Point)`** and
   **`Hostkit.Mounts.Filesystem_Root`**: whether a mount reaches across the
   network by its type or a UNC mount point, and the path naming the whole
