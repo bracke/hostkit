@@ -49,4 +49,6 @@ package body Hostkit.Mounts is
 
    function Removable (Source : String; Known : out Boolean) return Boolean is separate;
 
+   function Is_Network_Path (Path : String) return Boolean is separate;
+
 end Hostkit.Mounts;

@@ -73,6 +73,17 @@ package Hostkit.Mounts is
    --  @return True for a network mount.
    function Is_Network (Filesystem_Type : String; Mount_Point : String) return Boolean;
 
+   --  Whether Path lies on a network drive or share, decided without asking
+   --  the network: a UNC path (\\server\share), or on Windows a drive letter
+   --  mapped to a share (GetDriveType, which reads only the local mapping).
+   --  A caller lists such a place without looking at it: a disconnected
+   --  share answers anything only after Windows has tried to reconnect, tens
+   --  of seconds each. False on hosts without drive letters.
+   --
+   --  @param Path An absolute path.
+   --  @return True when Path is on a network drive or share.
+   function Is_Network_Path (Path : String) return Boolean;
+
    --  The path that names the root of the whole filesystem tree: "/" on
    --  Linux and macOS. "" where there is none: on Windows "/" is
    --  drive-relative, the root of whatever drive the process sits on, and

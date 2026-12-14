@@ -17,6 +17,12 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Mounts.Is_Network_Path`**: whether a path is on a network
+  drive or share, decided without asking the network -- a UNC path, or on
+  Windows a drive letter mapped to a share (GetDriveType). A caller lists
+  such a place without looking at it: a disconnected share answers only
+  after Windows has tried to reconnect, tens of seconds each.
+
 - **`Hostkit.Fs.Log_Directory`**: where this host keeps per-user logs --
   `$XDG_STATE_HOME` (else `~/.local/state`) on Linux, `~/Library/Logs` on
   macOS, `%LOCALAPPDATA%` on Windows; "" where the host will not say. A

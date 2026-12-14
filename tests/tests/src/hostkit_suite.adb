@@ -423,6 +423,12 @@ package body Hostkit_Suite is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  A share is told by its spelling, and on Windows a drive letter by its
+   --  local mapping: nothing is asked of the network.
+   procedure Test_Network_Paths_Known_Without_Asking
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    procedure Test_Read_Only_File_Syncs_Promptly
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
@@ -960,6 +966,9 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_Volume_Places_Are_The_Hosts'Access,
          "mounts : the volume places are the host's folders, or its drives' roots");
+      Register_Routine
+        (T, Test_Network_Paths_Known_Without_Asking'Access,
+         "mounts : a share or mapped drive is known as one without asking the network");
       Register_Routine
         (T, Test_A_Mode_0_Entry_Is_Still_Seen'Access,
          "metadata : a mode-0 file is still looked at, renamed and deleted as its folder allows");
