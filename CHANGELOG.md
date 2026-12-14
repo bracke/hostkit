@@ -15,6 +15,16 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows permission bits no longer ask the domain controller.**
+  `File_Permission_Bits` (and so `File_Mode_And_Ownership`) read the owner,
+  group and Everyone triplets from the ACL alone. They asked
+  `GetEffectiveRightsFromAcl` first, which looks up the members of every
+  group an ACE names: on a machine in a domain that reached the domain
+  controller, about a second per call and three calls per entry, so a
+  folder of a hundred entries took minutes to list.
+
 ### Added
 
 - **`Hostkit.Mounts.Is_Network_Path`**: whether a path is on a network

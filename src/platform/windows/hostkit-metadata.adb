@@ -271,13 +271,6 @@ package body Hostkit.Metadata is
      with Import, Convention => Stdcall,
           External_Name => "BuildTrusteeWithSidA";
 
-   function Get_Effective_Rights_From_Acl
-     (Acl     : System.Address;
-      Trustee : access Trustee_Record;
-      Rights  : access C_DWord) return C_DWord
-     with Import, Convention => Stdcall,
-          External_Name => "GetEffectiveRightsFromAclA";
-
    function Set_Entries_In_Acl
      (Count   : C_DWord;
       Entries : System.Address;
@@ -672,27 +665,21 @@ package body Hostkit.Metadata is
    function Evaluated_Rights (Acl, Sid, Everyone, Member_Of : System.Address) return C_DWord;
 
    --  The rwx triplet Acl grants Sid, as File_Permission_Bits reads one; 0
-   --  where there is no ACL to read. GetEffectiveRightsFromAcl answers it,
-   --  and where it will not -- it fails outright when an ACE names a group
-   --  whose members it cannot look up, as a deny for the primary group "None"
-   --  on a machine outside a domain -- Evaluated_Rights does.
+   --  where there is no ACL to read. Evaluated_Rights reads it from the ACL
+   --  alone. GetEffectiveRightsFromAcl is not asked: it looks up the members
+   --  of every group an ACE names, which on a machine in a domain asks the
+   --  domain controller -- about a second an entry, three times an entry,
+   --  when the controller is slow or away -- and it fails outright when it
+   --  cannot look one up, as a deny for the primary group "None" outside a
+   --  domain.
    function Triplet_Of
      (Acl, Sid, Everyone : System.Address;
-      Member_Of          : System.Address := System.Null_Address) return Natural
-   is
-      Trustee : aliased Trustee_Record;
-      Rights  : aliased C_DWord := 0;
+      Member_Of          : System.Address := System.Null_Address) return Natural is
    begin
       if Sid = System.Null_Address or else Acl = System.Null_Address then
          return 0;
       end if;
-      Build_Trustee_With_Sid (Trustee'Access, Sid);
-      Trustee.Form := Trustee_Is_Sid;
-      Trustee.Kind := Trustee_Is_Unknown;
-      if Get_Effective_Rights_From_Acl (Acl, Trustee'Access, Rights'Access) /= Success then
-         Rights := Evaluated_Rights (Acl, Sid, Everyone, Member_Of);
-      end if;
-      return Rights_To_Triplet (Rights);
+      return Rights_To_Triplet (Evaluated_Rights (Acl, Sid, Everyone, Member_Of));
    end Triplet_Of;
 
    --  Triplet less its execute bit, unless execute means something here.
