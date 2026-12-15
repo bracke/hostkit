@@ -3,7 +3,9 @@ with Ada.Text_IO;
 with AUnit.Assertions;
 
 with Ada.Command_Line;
+with Ada.Containers;
 with Ada.Directories;
+with Ada.Environment_Variables;
 with Ada.Streams;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
@@ -18,6 +20,7 @@ with Hostkit.Locks;
 with Hostkit.Metadata;
 with Hostkit.Microphone;
 with Hostkit.Pty;
+with Hostkit.Shell_Icons;
 with Hostkit.Host;
 with Hostkit.Process;
 with Hostkit.Signals;
@@ -613,9 +616,19 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  The shell's icon for a program: on Windows a real program's icon comes
+   --  back the size asked, with pixels that show; elsewhere no icon, and
+   --  Supported says so. A file that is not there has no icon anywhere.
+   procedure Test_A_Shell_Icon_Comes_Back_Or_None
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    overriding procedure Register_Tests (T : in out Case_Type) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine
+        (T, Test_A_Shell_Icon_Comes_Back_Or_None'Access,
+         "shell icons : a program's icon comes back from the shell where it gives one");
       Register_Routine
         (T, Test_A_Microphone_Opens_Or_Says_Why_Not'Access,
          "microphone : a microphone opens or says why not, and a closed one does not read");

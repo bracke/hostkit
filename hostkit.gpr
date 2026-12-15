@@ -49,10 +49,12 @@ project Hostkit is
             --  wrong. The Recycle Bin also needs COM (ole32: CoCreateInstance for
             --  IFileOperation), the user's SID (advapi32: OpenProcessToken,
             --  ConvertSidToStringSidW), and opening a long path needs shlwapi
-            --  (AssocQueryStringW). A consumer inherits them all, so nobody has to
+            --  (AssocQueryStringW), and reading a shell icon's bitmap gdi32 and user32
+            --  (GetDIBits, GetDC). A consumer inherits them all, so nobody has to
             --  know that asking Hostkit to open something, to trash it, or to say
             --  which Windows this is drags in a Windows library.
-            for Linker_Options use ("-lshell32", "-lntdll", "-lwinmm", "-lole32", "-ladvapi32", "-lshlwapi");
+            for Linker_Options use
+              ("-lshell32", "-lntdll", "-lwinmm", "-lole32", "-ladvapi32", "-lshlwapi", "-lgdi32", "-luser32");
          when "macos" =>
             --  Foundation and the Objective-C runtime for the trash (NSFileManager,
             --  through objc_msgSend), CoreFoundation for the host locale
