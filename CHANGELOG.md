@@ -27,6 +27,9 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- `Hostkit.Mounts.Network_Share`: the share a Windows drive letter is
+  mapped to, read from the local connection list without asking the network.
+
 - **`Hostkit.Shell_Icons.Icon_Of`**: the icon the host's shell shows for a file, as straight-alpha RGBA rows from
   the top. On Windows the shell's `IShellItemImageFactory` gives it (a Start Menu shortcut's program icon, at the
   size asked, up to 256), on macOS `NSWorkspace`'s `iconForFile:` drawn into a bitmap of that size (AppKit and

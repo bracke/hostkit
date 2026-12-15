@@ -84,6 +84,15 @@ package Hostkit.Mounts is
    --  @return True when Path is on a network drive or share.
    function Is_Network_Path (Path : String) return Boolean;
 
+   --  The share a Windows drive letter is mapped to (\\server\share), read
+   --  from the local list of connections without asking the network: a
+   --  remembered drive whose server is away still answers. "" for a path
+   --  that is not on a mapped drive, and on hosts without drive letters.
+   --
+   --  @param Path An absolute path ("Z:\", "Z:\folder").
+   --  @return The share's name, or "".
+   function Network_Share (Path : String) return String;
+
    --  The path that names the root of the whole filesystem tree: "/" on
    --  Linux and macOS. "" where there is none: on Windows "/" is
    --  drive-relative, the root of whatever drive the process sits on, and
