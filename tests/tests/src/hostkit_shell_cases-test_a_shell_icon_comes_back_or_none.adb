@@ -19,14 +19,18 @@ begin
       return;
    end if;
 
+   --  A program every such host has: Windows's explorer.exe, macOS's Finder.
    declare
       Windows : constant String :=
         (if Ada.Environment_Variables.Exists ("SystemRoot")
          then Ada.Environment_Variables.Value ("SystemRoot") else "C:\Windows");
+      Program : constant String :=
+        (if Ada.Environment_Variables.Exists ("SystemRoot") then Windows & "\explorer.exe"
+         else "/System/Library/CoreServices/Finder.app");
    begin
-      Hostkit.Shell_Icons.Icon_Of (Windows & "\explorer.exe", 48, Width, Height, Rgba);
+      Hostkit.Shell_Icons.Icon_Of (Program, 48, Width, Height, Rgba);
+      Assert (Width > 0 and then Height > 0, "the shell gave no icon for " & Program);
    end;
-   Assert (Width > 0 and then Height > 0, "the shell gave no icon for explorer.exe");
    Assert (Width <= 256 and then Height <= 256, "the icon is larger than the shell's largest");
    Assert (Rgba.Length = Ada.Containers.Count_Type (4 * Width * Height), "the pixels are not 4 bytes each");
    for I in 0 .. Width * Height - 1 loop
@@ -35,5 +39,5 @@ begin
          exit;
       end if;
    end loop;
-   Assert (Shown, "every pixel of explorer.exe's icon is transparent");
+   Assert (Shown, "every pixel of the program's icon is transparent");
 end Test_A_Shell_Icon_Comes_Back_Or_None;

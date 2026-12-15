@@ -29,8 +29,9 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 - **`Hostkit.Shell_Icons.Icon_Of`**: the icon the host's shell shows for a file, as straight-alpha RGBA rows from
   the top. On Windows the shell's `IShellItemImageFactory` gives it (a Start Menu shortcut's program icon, at the
-  size asked, up to 256); elsewhere `Supported` is False and no icon comes back. Windows now also links gdi32
-  and user32.
+  size asked, up to 256), on macOS `NSWorkspace`'s `iconForFile:` drawn into a bitmap of that size (AppKit and
+  CoreGraphics opened by name at the first call); elsewhere `Supported` is False and no icon comes back. Windows
+  now also links gdi32 and user32.
 
 - **`Hostkit.Mounts.Is_Network_Path`**: whether a path is on a network
   drive or share, decided without asking the network -- a UNC path, or on

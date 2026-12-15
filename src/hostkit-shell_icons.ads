@@ -16,19 +16,22 @@ with Interfaces;
 --    (never a thumbnail of its contents) at the size wanted, read back from
 --    the bitmap it returns through GetDIBits. COM is opened on the calling
 --    thread for the call and closed again.
---  * Linux, macOS and any other host: no icon (Supported is False). A Linux
+--  * macOS: NSWorkspace's iconForFile: -- the Finder's icon, an .app bundle's own --
+--    drawn into an RGBA bitmap of the size wanted; AppKit and CoreGraphics are
+--    opened by name at the first call, never linked.
+--  * Linux and any other host: no icon (Supported is False). A Linux
 --    desktop names its icons in .desktop files and icon themes, which the
 --    caller resolves itself.
 --
 --  Task safety: any task may call Icon_Of; each call opens and closes its own
---  COM apartment and objects.
+--  COM apartment (Windows) or autorelease pool (macOS) and objects.
 package Hostkit.Shell_Icons is
 
    package Byte_Vectors is new Ada.Containers.Vectors (Natural, Interfaces.Unsigned_8, "=" => Interfaces."=");
 
    --  Whether this host's shell gives icons at all.
    --
-   --  @return True on Windows.
+   --  @return True on Windows and macOS.
    function Supported return Boolean;
 
    --  The icon the shell shows for Path, Size x Size or near it.
