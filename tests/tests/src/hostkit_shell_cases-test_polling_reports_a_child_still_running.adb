@@ -3,6 +3,8 @@ procedure Test_Polling_Reports_A_Child_Still_Running
   (T : in out AUnit.Test_Cases.Test_Case'Class)
 is
    pragma Unreferenced (T);
+   Report  : D.Pipe_Ends;
+   Closed  : Boolean;
    Options : Hostkit.Spawn.Options;
    Child   : Hostkit.Spawn.Process_Handle;
    Result  : Hostkit.Spawn.Status;
@@ -10,11 +12,18 @@ is
    pragma Warnings (Off, Result);
    Args    : Hostkit.String_Vectors.Vector;
 begin
+   Assert (D.Create_Pipe (Report), "could not create the unrelated report pipe");
    Args.Append (To_Unbounded_String ("--hang"));
 
    Assert (Hostkit.Spawn.Start (Companion ("sleeper"), Args, Options, Child)
            = Hostkit.Spawn.Spawn_Ok,
            "spawning the hanging sleeper failed");
+
+   --  A second launch can have its own report pipe open during this
+   --  spawn. Its reader must see EOF without waiting for the sleeper.
+   D.Close (Report.Write_End);
+   Closed := D.Wait_Readable (Report.Read_End, 500);
+   D.Close (Report.Read_End);
 
    --  A poll must return, and must say running. A shell refreshing its job
    --  table before a prompt cannot afford this call to block.
@@ -43,4 +52,5 @@ begin
 
    Assert (Hostkit.Spawn.Wait (Child, Hostkit.Spawn.Wait_Block, Result),
            "reaping the killed sleeper failed");
+   Assert (Closed, "the running child kept an unrelated pipe writer open");
 end Test_Polling_Reports_A_Child_Still_Running;

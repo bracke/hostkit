@@ -32,6 +32,7 @@ package body Hostkit.Descriptors is
    O_Trunc    : constant C_Int := 8#1000#;
    O_Append   : constant C_Int := 8#2000#;
    O_Nonblock : constant C_Int := 8#4000#;
+   O_Cloexec  : constant C_Int := 8#2000000#;
 
    --  fcntl commands and the close-on-exec flag.
    F_Getfd : constant C_Int := 1;
@@ -59,8 +60,8 @@ package body Hostkit.Descriptors is
    function Bit_Clear (Value, Mask : C_Int) return C_Int
    is (C_Int (Interfaces.C.unsigned (Value) and not Interfaces.C.unsigned (Mask)));
 
-   function C_Pipe (Fds : System.Address) return C_Int
-     with Import => True, Convention => C, External_Name => "pipe";
+   function C_Pipe2 (Fds : System.Address; Flags : C_Int) return C_Int
+     with Import => True, Convention => C, External_Name => "pipe2";
    function C_Close (Fd : C_Int) return C_Int
      with Import => True, Convention => C, External_Name => "close";
    function C_Dup (Fd : C_Int) return C_Int
@@ -119,25 +120,15 @@ package body Hostkit.Descriptors is
    begin
       Ends := (Read_End => Invalid, Write_End => Invalid);
 
-      if C_Pipe (Fds'Address) /= 0 then
+      --  Set close-on-exec atomically. A concurrent fork between pipe and
+      --  fcntl could otherwise pass the spawn report writer to an unrelated
+      --  child, leaving the parent waiting for EOF until that child exits.
+      if C_Pipe2 (Fds'Address, O_Cloexec) /= 0 then
          return False;
       end if;
 
       Ends.Read_End  := To_Descriptor (Fds (0));
       Ends.Write_End := To_Descriptor (Fds (1));
-
-      --  Non-inheritable until someone says otherwise. pipe(2) hands back
-      --  descriptors without FD_CLOEXEC, so the default is the dangerous one:
-      --  a read end that leaks into later children keeps the pipe's write count
-      --  above zero and the reader never sees end-of-file. Closing that door
-      --  here means a consumer has to open it deliberately, per child.
-      if not Set_Inheritable (Ends.Read_End, False)
-        or else not Set_Inheritable (Ends.Write_End, False)
-      then
-         Close (Ends.Read_End);
-         Close (Ends.Write_End);
-         return False;
-      end if;
 
       return True;
    end Create_Pipe;
