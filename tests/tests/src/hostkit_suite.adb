@@ -857,6 +857,10 @@ package body Hostkit_Suite is
    --  says that, never that it did.
    procedure Test_Writes_Are_Made_Durable (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
+   --  An address no host can reach comes back as not connected, with no
+   --  folder, and nothing raised.
+   procedure Test_Unreachable_Network_Place (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+
    overriding procedure Register_Tests (T : in out Hostkit_Test_Case) is
       use AUnit.Test_Cases.Registration;
    begin
@@ -880,6 +884,9 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_Writes_Are_Made_Durable'Access,
          "durability : what was written is put on the device, or it is said that it cannot be");
+      Register_Routine
+        (T, Test_Unreachable_Network_Place'Access,
+         "network places : an address no host can reach is not connected, and nothing raises");
       Register_Routine
         (T, Test_Command_Line_Arguments'Access,
          "process : the arguments are the ones the process was started with");
