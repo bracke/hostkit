@@ -171,9 +171,10 @@ package body Hostkit.App_Tasks is
    procedure Set
      (Tasks        : Task_Vectors.Vector;
       Recent_Title : String := "";
-      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector)
+      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
+      Desktop_Id   : String := "")
    is
-      pragma Unreferenced (Recent_Title);
+      pragma Unreferenced (Recent_Title, Desktop_Id);
       Application : System.Address;
       Delegate    : System.Address;
       Class       : System.Address;

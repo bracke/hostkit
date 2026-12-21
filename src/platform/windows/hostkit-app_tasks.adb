@@ -291,8 +291,10 @@ package body Hostkit.App_Tasks is
    procedure Set
      (Tasks        : Task_Vectors.Vector;
       Recent_Title : String := "";
-      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector)
+      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
+      Desktop_Id   : String := "")
    is
+      pragma Unreferenced (Desktop_Id);
       Program    : aliased constant Wide_String := Wide_Of (Hostkit.Host.Executable_Path);
       Heading    : aliased constant Wide_String := Wide_Of (Recent_Title);
       Initialize : constant HRESULT :=

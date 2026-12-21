@@ -4,8 +4,14 @@ with Ada.Strings.Unbounded;
 --  The tasks the system offers on the program's own icon: the taskbar
 --  button's jump list on Windows ("Tasks", and a list of its own for the
 --  places used last), the Dock icon's menu on macOS. A Linux desktop reads
---  its tasks from the program's desktop entry ("Actions"), which the
---  program ships; nothing is set at run time there.
+--  them from the program's desktop entry ("Actions"): the tasks are the
+--  shipped entry's own, and the places are added to a copy of it in the
+--  user's applications folder ($XDG_DATA_HOME/applications), which hides
+--  the shipped one. The copy is marked as written here
+--  (X-Hostkit-Generated): a file of the user's own there is left alone. It
+--  is written again from the shipped entry at each Set, so an update shows,
+--  and it names the program in TryExec, so once the program is gone the
+--  desktop passes the copy over.
 --
 --  On Windows a task chosen starts the program again with its Arguments,
 --  as a new process. On macOS it is the running program's to carry out:
@@ -32,10 +38,13 @@ package Hostkit.App_Tasks is
    --  @param Recent_Title The heading of the recent list (Windows; the Dock
    --    menu sets it apart with a line).
    --  @param Recent The places used last, freshest first.
+   --  @param Desktop_Id The shipped desktop entry's file name, such as
+   --    "files.desktop" (Linux; elsewhere not used). "" adds no places.
    procedure Set
      (Tasks        : Task_Vectors.Vector;
       Recent_Title : String := "";
-      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector);
+      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
+      Desktop_Id   : String := "");
 
    --  The task chosen from the Dock menu since the last call, if any (macOS;
    --  elsewhere a task starts a new process and none is ever chosen). Call

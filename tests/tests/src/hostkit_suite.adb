@@ -508,6 +508,7 @@ package body Hostkit_Suite is
    --  reading refuses, localized values, ids from subfolders, masking by
    --  an earlier folder, links and bounds.
    procedure Test_Desktop_Entry_Files (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+   procedure Test_App_Tasks_Copy_The_Desktop_Entry (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Run_Reports_Exit_Status (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
@@ -873,6 +874,9 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_Desktop_Entry_Files'Access,
          "desktop entries : files are read strictly and scanned by id in folder precedence");
+      Register_Routine
+        (T, Test_App_Tasks_Copy_The_Desktop_Entry'Access,
+         "app tasks : the places go into a marked copy of the shipped desktop entry, never the user's own");
       Register_Routine
         (T, Test_Writes_Are_Made_Durable'Access,
          "durability : what was written is put on the device, or it is said that it cannot be");
