@@ -4,12 +4,14 @@ with System.Address_To_Access_Conversions;
 with System.Storage_Elements;
 
 with Hostkit.Host;
+with Hostkit.Windows_Command_Line;
 with Hostkit.Windows_Paths;
 
 --  The taskbar button's jump list: its "Tasks" are shell links to this
 --  program with each task's arguments, made through COM as the shell's
 --  documentation sets out (ICustomDestinationList: BeginList, AddUserTasks
---  with an IObjectArray of IShellLinkW, CommitList). A link's title is its
+--  with an IObjectArray of IShellLinkW, AppendCategory for the recent
+--  list, CommitList). A link's title is its
 --  PKEY_Title, set through its IPropertyStore. No application ID is set:
 --  the shell gives the program's own (from its path) to both the list and
 --  its windows, so the list is the one their button shows.
@@ -136,6 +138,8 @@ package body Hostkit.App_Tasks is
      with Convention => Stdcall;
    type Object_Method is access function (This, Object : System.Address) return HRESULT
      with Convention => Stdcall;
+   type Category_Method is access function (This, Title, Items : System.Address) return HRESULT
+     with Convention => Stdcall;
    type Plain_Method is access function (This : System.Address) return HRESULT
      with Convention => Stdcall;
    type Text_Method is access function (This, Text : System.Address) return HRESULT
@@ -150,13 +154,15 @@ package body Hostkit.App_Tasks is
    function To_Release is new Ada.Unchecked_Conversion (System.Address, Release_Method);
    function To_Begin_List is new Ada.Unchecked_Conversion (System.Address, Begin_List_Method);
    function To_Object is new Ada.Unchecked_Conversion (System.Address, Object_Method);
+   function To_Category is new Ada.Unchecked_Conversion (System.Address, Category_Method);
    function To_Plain is new Ada.Unchecked_Conversion (System.Address, Plain_Method);
    function To_Text is new Ada.Unchecked_Conversion (System.Address, Text_Method);
    function To_Icon is new Ada.Unchecked_Conversion (System.Address, Icon_Method);
    function To_Set_Value is new Ada.Unchecked_Conversion (System.Address, Set_Value_Method);
 
    --  IUnknown: QueryInterface = 0, Release = 2.
-   --  ICustomDestinationList: BeginList = 4, AddUserTasks = 7, CommitList = 8.
+   --  ICustomDestinationList: BeginList = 4, AppendCategory = 5,
+   --  AddUserTasks = 7, CommitList = 8.
    --  IObjectCollection: AddObject = 5.
    --  IShellLinkW: SetDescription = 7, SetArguments = 11,
    --  SetIconLocation = 17, SetPath = 20.
@@ -164,6 +170,7 @@ package body Hostkit.App_Tasks is
    Query_Slot            : constant := 0;
    Release_Slot          : constant := 2;
    Begin_List_Slot       : constant := 4;
+   Append_Category_Slot  : constant := 5;
    Add_User_Tasks_Slot   : constant := 7;
    Commit_List_Slot      : constant := 8;
    Add_Object_Slot       : constant := 5;
@@ -186,12 +193,30 @@ package body Hostkit.App_Tasks is
    function Wide_Of (Text : String) return Wide_String is
      (Hostkit.Windows_Paths.From_UTF_8 (Text) & Wide_Character'Val (0));
 
+   --  The arguments as one command line, each quoted as the C runtime
+   --  parses it back.
+   function Command_Line (Arguments : String_Vectors.Vector) return String is
+      Result : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      for Argument of Arguments loop
+         if Ada.Strings.Unbounded.Length (Result) > 0 then
+            Ada.Strings.Unbounded.Append (Result, " ");
+         end if;
+         Ada.Strings.Unbounded.Append
+           (Result, Hostkit.Windows_Command_Line.Quote_Argument (Ada.Strings.Unbounded.To_String (Argument)));
+      end loop;
+      return Ada.Strings.Unbounded.To_String (Result);
+   end Command_Line;
+
    --  A shell link starting this program with Item's arguments, titled.
    function Link_For (Program : Wide_String; Item : App_Task) return System.Address is
       Link    : aliased System.Address := System.Null_Address;
       Store   : aliased System.Address := System.Null_Address;
       Title   : aliased constant Wide_String := Wide_Of (Ada.Strings.Unbounded.To_String (Item.Title));
-      Command : aliased constant Wide_String := Wide_Of (Ada.Strings.Unbounded.To_String (Item.Arguments));
+      Command : aliased constant Wide_String := Wide_Of (Command_Line (Item.Arguments));
+      Tooltip : aliased constant Wide_String :=
+        Wide_Of (Ada.Strings.Unbounded.To_String
+                   (if Ada.Strings.Unbounded.Length (Item.Description) > 0 then Item.Description else Item.Title));
       Value   : aliased Prop_Variant;
       Ignored : HRESULT;
    begin
@@ -208,7 +233,7 @@ package body Hostkit.App_Tasks is
          return System.Null_Address;
       end if;
       Ignored := To_Icon (Slot (Link, Set_Icon_Slot)) (Link, Program'Address, 0);
-      Ignored := To_Text (Slot (Link, Set_Description_Slot)) (Link, Title'Address);
+      Ignored := To_Text (Slot (Link, Set_Description_Slot)) (Link, Tooltip'Address);
       --  The title the list shows: without it a task has none.
       if Failed (To_Query (Slot (Link, Query_Slot)) (Link, IID_Property_Store'Access, Store'Access)) then
          Release (Link);
@@ -227,47 +252,18 @@ package body Hostkit.App_Tasks is
       return Link;
    end Link_For;
 
-   procedure Set (Tasks : Task_Vectors.Vector) is
-      Program    : aliased constant Wide_String := Wide_Of (Hostkit.Host.Executable_Path);
-      Initialize : constant HRESULT :=
-        Co_Initialize_Ex (System.Null_Address, Coinit_Apartment_Threaded or Coinit_Disable_Ole1dde);
-      List       : aliased System.Address := System.Null_Address;
-      Removed    : aliased System.Address := System.Null_Address;
+   --  A new collection of links for Items; Null_Address when none can be made.
+   function Collection_Of (Program : Wide_String; Items : Task_Vectors.Vector) return System.Address is
       Collection : aliased System.Address := System.Null_Address;
-      Items      : aliased System.Address := System.Null_Address;
-      Slots      : aliased Interfaces.C.unsigned := 0;
       Ignored    : HRESULT;
-
-      procedure Finish is
-      begin
-         Release (Items);
-         Release (Collection);
-         Release (Removed);
-         Release (List);
-         --  Only a call that began COM here ends it (another mode already set
-         --  on this thread is the caller's).
-         if not Failed (Initialize) then
-            Co_Uninitialize;
-         end if;
-      end Finish;
    begin
-      if Program'Length <= 1 then
-         Finish;
-         return;
-      end if;
       if Failed
-          (Co_Create_Instance (CLSID_Destination_List'Access, System.Null_Address, Clsctx_Inproc_Server,
-                               IID_Custom_Destination_List'Access, List'Access))
-        or else Failed
-          (To_Begin_List (Slot (List, Begin_List_Slot)) (List, Slots'Access, IID_Object_Array'Access, Removed'Access))
-        or else Failed
           (Co_Create_Instance (CLSID_Enumerable_Object_Collection'Access, System.Null_Address,
                                Clsctx_Inproc_Server, IID_Object_Collection'Access, Collection'Access))
       then
-         Finish;
-         return;
+         return System.Null_Address;
       end if;
-      for Item of Tasks loop
+      for Item of Items loop
          declare
             Link : System.Address := Link_For (Program, Item);
          begin
@@ -277,14 +273,81 @@ package body Hostkit.App_Tasks is
             end if;
          end;
       end loop;
-      if not Failed (To_Query (Slot (Collection, Query_Slot)) (Collection, IID_Object_Array'Access, Items'Access))
+      return Collection;
+   end Collection_Of;
+
+   --  The IObjectArray of a collection (a reference of its own); Null_Address when it has none.
+   function Array_Of (Collection : System.Address) return System.Address is
+      Items : aliased System.Address := System.Null_Address;
+   begin
+      if Collection = System.Null_Address
+        or else Failed (To_Query (Slot (Collection, Query_Slot)) (Collection, IID_Object_Array'Access, Items'Access))
       then
-         --  No tasks: the list committed empty takes any offered before away.
-         if not Tasks.Is_Empty then
-            Ignored := To_Object (Slot (List, Add_User_Tasks_Slot)) (List, Items);
-         end if;
-         Ignored := To_Plain (Slot (List, Commit_List_Slot)) (List);
+         return System.Null_Address;
       end if;
+      return Items;
+   end Array_Of;
+
+   procedure Set
+     (Tasks        : Task_Vectors.Vector;
+      Recent_Title : String := "";
+      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector)
+   is
+      Program    : aliased constant Wide_String := Wide_Of (Hostkit.Host.Executable_Path);
+      Heading    : aliased constant Wide_String := Wide_Of (Recent_Title);
+      Initialize : constant HRESULT :=
+        Co_Initialize_Ex (System.Null_Address, Coinit_Apartment_Threaded or Coinit_Disable_Ole1dde);
+      List       : aliased System.Address := System.Null_Address;
+      Removed    : aliased System.Address := System.Null_Address;
+      Task_Set   : System.Address := System.Null_Address;
+      Task_Items : System.Address := System.Null_Address;
+      Place_Set  : System.Address := System.Null_Address;
+      Places     : System.Address := System.Null_Address;
+      Slots      : aliased Interfaces.C.unsigned := 0;
+      Ignored    : HRESULT;
+
+      procedure Finish is
+      begin
+         Release (Places);
+         Release (Place_Set);
+         Release (Task_Items);
+         Release (Task_Set);
+         Release (Removed);
+         Release (List);
+         --  Only a call that began COM here ends it (another mode already set
+         --  on this thread is the caller's).
+         if not Failed (Initialize) then
+            Co_Uninitialize;
+         end if;
+      end Finish;
+   begin
+      if Program'Length <= 1
+        or else Failed
+          (Co_Create_Instance (CLSID_Destination_List'Access, System.Null_Address, Clsctx_Inproc_Server,
+                               IID_Custom_Destination_List'Access, List'Access))
+        or else Failed
+          (To_Begin_List (Slot (List, Begin_List_Slot)) (List, Slots'Access, IID_Object_Array'Access, Removed'Access))
+      then
+         Finish;
+         return;
+      end if;
+      --  The recent list first: the shell shows categories above the tasks.
+      --  A list committed with neither takes any offered before away.
+      if not Recent.Is_Empty and then Recent_Title /= "" then
+         Place_Set := Collection_Of (Program, Recent);
+         Places := Array_Of (Place_Set);
+         if Places /= System.Null_Address then
+            Ignored := To_Category (Slot (List, Append_Category_Slot)) (List, Heading'Address, Places);
+         end if;
+      end if;
+      if not Tasks.Is_Empty then
+         Task_Set := Collection_Of (Program, Tasks);
+         Task_Items := Array_Of (Task_Set);
+         if Task_Items /= System.Null_Address then
+            Ignored := To_Object (Slot (List, Add_User_Tasks_Slot)) (List, Task_Items);
+         end if;
+      end if;
+      Ignored := To_Plain (Slot (List, Commit_List_Slot)) (List);
       Finish;
    exception
       when others =>
@@ -292,6 +355,10 @@ package body Hostkit.App_Tasks is
          Finish;
    end Set;
 
-   function Take_Chosen return Natural is (0);
+   procedure Take_Chosen (Found : out Boolean; Chosen : out App_Task) is
+   begin
+      Found := False;
+      Chosen := (others => <>);
+   end Take_Chosen;
 
 end Hostkit.App_Tasks;

@@ -10,6 +10,8 @@ with System;
 --  Take_Chosen. AppKit calls both on the main thread, inside the event
 --  pump, as Take_Chosen is called.
 --
+--  The tasks come first, then a line and the recent places.
+--
 --  Each Objective-C message has an import of objc_msgSend with exactly its
 --  own arguments and result, as Hostkit.Trash explains.
 package body Hostkit.App_Tasks is
@@ -18,7 +20,10 @@ package body Hostkit.App_Tasks is
 
    use type System.Address;
 
+   --  The tasks, then the recent places: an item's tag is its place here.
    Offered : Task_Vectors.Vector;
+   --  How many of Offered are tasks; the recent places follow, after a line.
+   Task_Count : Natural := 0;
    Chosen  : Natural := 0
      with Atomic;
    Added   : Boolean := False;
@@ -134,6 +139,11 @@ package body Hostkit.App_Tasks is
          return System.Null_Address;
       end if;
       for Index in Offered.First_Index .. Offered.Last_Index loop
+         if Index = Task_Count + 1 and then Task_Count > 0 then
+            --  [NSMenuItem separatorItem]: a line between the tasks and the places.
+            Send_Object (Menu, Selector ("addItem:"), Send (Objc_Get_Class (C.To_C ("NSMenuItem")),
+                                                           Selector ("separatorItem")));
+         end if;
          declare
             Item : constant System.Address :=
               Send_Init_Item
@@ -158,13 +168,20 @@ package body Hostkit.App_Tasks is
          return System.Null_Address;
    end Dock_Menu;
 
-   procedure Set (Tasks : Task_Vectors.Vector) is
+   procedure Set
+     (Tasks        : Task_Vectors.Vector;
+      Recent_Title : String := "";
+      Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector)
+   is
+      pragma Unreferenced (Recent_Title);
       Application : System.Address;
       Delegate    : System.Address;
       Class       : System.Address;
       Ignored     : C.unsigned_char;
    begin
       Offered := Tasks;
+      Task_Count := Natural (Tasks.Length);
+      Offered.Append (Recent);
       Chosen := 0;
       if Added then
          return;
@@ -188,11 +205,12 @@ package body Hostkit.App_Tasks is
          null;
    end Set;
 
-   function Take_Chosen return Natural is
-      Result : constant Natural := Chosen;
+   procedure Take_Chosen (Found : out Boolean; Chosen : out App_Task) is
+      Index : constant Natural := App_Tasks.Chosen;
    begin
-      Chosen := 0;
-      return Result;
+      App_Tasks.Chosen := 0;
+      Found := Index in Offered.First_Index .. Offered.Last_Index;
+      Chosen := (if Found then Offered (Index) else (others => <>));
    end Take_Chosen;
 
 end Hostkit.App_Tasks;
