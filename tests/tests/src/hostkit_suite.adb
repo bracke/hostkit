@@ -861,6 +861,10 @@ package body Hostkit_Suite is
    --  folder, and nothing raised.
    procedure Test_Unreachable_Network_Place (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
+   --  Elevation is offered where the host has a way, and nothing is started
+   --  without a program to start.
+   procedure Test_Elevation_Refuses_Nothing (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+
    overriding procedure Register_Tests (T : in out Hostkit_Test_Case) is
       use AUnit.Test_Cases.Registration;
    begin
@@ -887,6 +891,9 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_Unreachable_Network_Place'Access,
          "network places : an address no host can reach is not connected, and nothing raises");
+      Register_Routine
+        (T, Test_Elevation_Refuses_Nothing'Access,
+         "elevation : offered where the host can ask, and no program is no launch");
       Register_Routine
         (T, Test_Command_Line_Arguments'Access,
          "process : the arguments are the ones the process was started with");
