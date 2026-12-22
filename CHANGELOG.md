@@ -22,8 +22,9 @@ recently enough to matter to somebody pinning it; the history before that is in
   paths to the program under the pointer, which copies or moves them; it
   returns how the drag ended. Linux speaks the X11 drag protocol (XDND) on a
   connection of its own, with libX11 loaded only when a drag starts, so it
-  also works under a Wayland desktop through XWayland. Windows and macOS
-  report it unavailable for now.
+  also works under a Wayland desktop through XWayland. Windows runs OLE's
+  drag loop (DoDragDrop) with the shell's data object for the files, as
+  Explorer drags them. macOS reports it unavailable for now.
 
 ### Fixed
 

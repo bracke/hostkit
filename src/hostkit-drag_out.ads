@@ -7,8 +7,9 @@ with System;
 --
 --  Linux: the X11 drag protocol (XDND), on a connection of its own; under a
 --  Wayland desktop it works for a window shown through XWayland, which then
---  hands the drag to Wayland programs too. Elsewhere, for now, no drag
---  starts.
+--  hands the drag to Wayland programs too. Windows: OLE's drag loop with
+--  the shell's data object for the files, as Explorer drags them. Elsewhere
+--  (macOS for now) no drag starts.
 package Hostkit.Drag_Out is
 
    --  How a drag ended.
@@ -19,7 +20,7 @@ package Hostkit.Drag_Out is
    type Outcome is (Not_Started, Cancelled, Copied, Moved);
 
    --  Whether a drag can start from this program's windows: on Linux, a
-   --  window shown through X11 with libX11 at hand.
+   --  window shown through X11 with libX11 at hand; on Windows, always.
    --
    --  @return True when Start can work.
    function Available return Boolean;
