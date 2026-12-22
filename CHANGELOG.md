@@ -24,7 +24,9 @@ recently enough to matter to somebody pinning it; the history before that is in
   connection of its own, with libX11 loaded only when a drag starts, so it
   also works under a Wayland desktop through XWayland. Windows runs OLE's
   drag loop (DoDragDrop) with the shell's data object for the files, as
-  Explorer drags them. macOS reports it unavailable for now.
+  Explorer drags them. macOS starts AppKit's drag session with a file URL
+  for each path, as Finder drags them; the receiver moves or copies by
+  Finder's rules (Option copies, Command moves).
 
 ### Fixed
 
