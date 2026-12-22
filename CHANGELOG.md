@@ -15,6 +15,16 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ## [Unreleased]
 
+### Added
+
+- **`Hostkit.Drag_Out`: dragging files out of a window into another program.**
+  `Start` takes over a drag that left a GLFW window and carries the files'
+  paths to the program under the pointer, which copies or moves them; it
+  returns how the drag ended. Linux speaks the X11 drag protocol (XDND) on a
+  connection of its own, with libX11 loaded only when a drag starts, so it
+  also works under a Wayland desktop through XWayland. Windows and macOS
+  report it unavailable for now.
+
 ### Fixed
 
 - **Windows permission bits no longer ask the domain controller.**
