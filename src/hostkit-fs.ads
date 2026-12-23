@@ -604,6 +604,18 @@ package Hostkit.Fs is
    --  @return The path, or "" where the host will not say.
    function Own_Executable return String;
 
+   --  What to start to run this very program again.
+   --
+   --  Own_Executable, save where the file this process was started from has
+   --  been removed or replaced (a package upgrade, a rebuild): on Linux it is
+   --  then /proc/self/exe, the program still running, which starts while no
+   --  file is at the path or half of a new one is, and never starts another
+   --  version. A path to start a program by from this process only, not one to
+   --  show, store or hand to another program.
+   --
+   --  @return The path to start, or "" where the host will not say.
+   function Own_Program return String;
+
    --  The directory holding this program's own executable, or "" with it.
    function Own_Executable_Directory return String;
 

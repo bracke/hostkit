@@ -47,4 +47,24 @@ begin
         (Hostkit.Resources.Beside_Executable ("") = "",
          "an empty name finds nothing");
    end;
+
+   Assert (Hostkit.Fs.Own_Program = Own, "a program whose file is in place is started again by its path");
+
+   --  A program replaced while it runs still starts itself on Linux; the
+   --  other hosts either refuse to remove it or have no way to.
+   if Hostkit.Host.Current = Hostkit.Host.Linux then
+      declare
+         Folder : constant String := Hostkit.Fs.Create_Temporary_Directory ("hostkit-restart-");
+         Copy   : constant String := Hostkit.Fs.Join (Folder, "restarter");
+         None   : Hostkit.String_Vectors.Vector;
+         Status : Integer := -1;
+      begin
+         Ada.Directories.Copy_File (Companion ("restarter"), Copy, Form => "preserve=all_attributes");
+         Assert
+           (Hostkit.Process.Run (Copy, None, Status),
+            "a program whose file is gone starts itself again; status" & Status'Image);
+         Assert (not Ada.Directories.Exists (Copy), "and its file was gone");
+         Ada.Directories.Delete_Directory (Folder);
+      end;
+   end if;
 end Test_Where_This_Program_Is;

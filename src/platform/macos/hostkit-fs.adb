@@ -1059,6 +1059,9 @@ package body Hostkit.Fs is
          return "";
    end Own_Executable;
 
+   --  Nothing here starts a program whose file is gone, so the path it is.
+   function Own_Program return String is (Own_Executable);
+
    function Own_Executable_Directory return String is separate;
 
    --  HOME first, because a user who exports it means it. The password file is

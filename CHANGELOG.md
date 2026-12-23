@@ -28,6 +28,11 @@ recently enough to matter to somebody pinning it; the history before that is in
   for each path, as Finder drags them; the receiver moves or copies by
   Finder's rules (Option copies, Command moves).
 
+- **`Hostkit.Fs.Own_Program`**: what to start to run this very program again.
+  It is `Own_Executable`, except on Linux once the file the process was
+  started from is removed or replaced: then the program still running, so a
+  program that starts itself as a helper works through a rebuild or upgrade.
+
 ### Fixed
 
 - **Windows permission bits no longer ask the domain controller.**

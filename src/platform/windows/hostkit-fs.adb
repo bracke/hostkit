@@ -1169,6 +1169,9 @@ package body Hostkit.Fs is
          return "";
    end Own_Executable;
 
+   --  A running program's file cannot be deleted or written here.
+   function Own_Program return String is (Own_Executable);
+
    function Own_Executable_Directory return String is
       Own : constant String := Own_Executable;
    begin

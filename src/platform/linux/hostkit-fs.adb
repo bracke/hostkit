@@ -1012,6 +1012,23 @@ package body Hostkit.Fs is
          return "";
    end Own_Executable;
 
+   function Own_Program return String is
+      Link    : constant String := "/proc/self/exe";
+      Deleted : constant String := " (deleted)";
+      Target  : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      return
+        (if Read_Link_Target (Link, Target)
+           and then Ada.Strings.Unbounded.Length (Target) > Deleted'Length
+           and then Ada.Strings.Unbounded.To_String
+                      (Ada.Strings.Unbounded.Tail (Target, Deleted'Length)) = Deleted
+         then Link
+         else Own_Executable);
+   exception
+      when others =>
+         return "";
+   end Own_Program;
+
    function Own_Executable_Directory return String is separate;
 
    --  HOME first, because a user who exports it means it. The password file is

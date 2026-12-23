@@ -265,6 +265,8 @@ package body Hostkit.Fs is
       return "";
    end Own_Executable;
 
+   function Own_Program return String is (Own_Executable);
+
    function Own_Executable_Directory return String is
    begin
       return "";
