@@ -150,6 +150,7 @@ package body Hostkit.Foreign_Allocations is
    function Page_Size return Interfaces.C.int
      with Import, Convention => C, External_Name => "getpagesize";
 
+   PROT_READ  : constant := 1;
    PROT_WRITE : constant := 2;
 
    function Region
@@ -195,6 +196,10 @@ package body Hostkit.Foreign_Allocations is
         (System.Storage_Elements.To_Address (First), Size_T (Last - First), Interfaces.C.int (Protection)) = 0;
    end Protect_Table;
 
+   package Tables is new System.Address_To_Access_Conversions (Zone_Table);
+
+   function Tables_Pointer (Zone : System.Address) return Tables.Object_Pointer renames Tables.To_Pointer;
+
    --  Run Change on Zone's table, made writable first if it is not, and put
    --  back as it was after; False, changing nothing, when that cannot be done.
    generic
@@ -206,7 +211,8 @@ package body Hostkit.Foreign_Allocations is
       Needs : Boolean;
    begin
       if not Protection_At (Zone, Was) then
-         return False;
+         --  As malloc.h has it: tables from version 8 on are kept read-only.
+         Was := (if Tables_Pointer (Zone).Version >= 8 then PROT_READ else PROT_READ or PROT_WRITE);
       end if;
       Needs := (Was and PROT_WRITE) = 0;
       if Needs and then not Protect_Table (Zone, Was or PROT_WRITE) then
@@ -218,8 +224,6 @@ package body Hostkit.Foreign_Allocations is
       end if;
       return True;
    end With_Table_Writable;
-
-   package Tables is new System.Address_To_Access_Conversions (Zone_Table);
 
    --  Write into Table the functions Item kept (Wrapping False) or the
    --  wrappers it put in their place, for each function wrapped.
