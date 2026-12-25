@@ -12,7 +12,8 @@ with Interfaces.C;
 --  not asked. Zones created later are not wrapped. Around a fork each zone
 --  gets its own functions back, and only the parent is wrapped again.
 --  Install then checks that malloc, of a small block and a large one,
---  really comes to the wrappers, and when not puts the zones back and is
+--  really comes to the wrappers (wrapping the default zone too when those
+--  alone are not reached, as on Intel), and when not puts the zones back and is
 --  False: Apple silicon's allocator, in CI, does not go through the zone
 --  tables. Other hosts offer no such hook: Install is False there too.
 package Hostkit.Foreign_Allocations is

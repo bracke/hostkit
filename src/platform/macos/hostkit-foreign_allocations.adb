@@ -351,6 +351,12 @@ package body Hostkit.Foreign_Allocations is
       return Reached;
    end Comes_Through;
 
+   function Both_Come_Through return Boolean is
+     (Comes_Through (64) and then Comes_Through (4 * 1_024 * 1_024));
+
+   function Default_Zone return System.Address
+     with Import, Convention => C, External_Name => "malloc_default_zone";
+
    function Install (Admit : Admit_Function) return Boolean is
       Zones : aliased System.Address := System.Null_Address;
       Count : aliased Interfaces.C.unsigned := 0;
@@ -376,9 +382,15 @@ package body Hostkit.Foreign_Allocations is
             end;
          end if;
          --  Small and large blocks come from different zones: both must ask.
-         if Wrapped > 0 and then not (Comes_Through (64) and then Comes_Through (4 * 1_024 * 1_024)) then
-            Put_All (Wrapping => False);
-            Wrapped := 0;
+         --  On Intel CI malloc came to them only through the default zone,
+         --  which forwards to the registered ones without their tables, so
+         --  that one is wrapped too when they alone are not reached.
+         if Wrapped > 0 and then not Both_Come_Through then
+            Wrap (Default_Zone);
+            if not Both_Come_Through then
+               Put_All (Wrapping => False);
+               Wrapped := 0;
+            end if;
          end if;
       end if;
       return Wrapped > 0;
