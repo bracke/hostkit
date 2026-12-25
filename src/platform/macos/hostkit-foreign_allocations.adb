@@ -267,9 +267,13 @@ package body Hostkit.Foreign_Allocations is
       Mine.Valloc := (if Kept.Valloc /= null then Wrapped_Valloc'Access else null);
       Mine.Realloc := (if Kept.Realloc /= null and then Kept.Size /= null then Wrapped_Realloc'Access else null);
       Mine.Memalign := (if Kept.Memalign /= null then Wrapped_Memalign'Access else null);
-      if not Changed (Zone) then
-         null;  --  Left as it was: its allocations are not asked.
-      end if;
+      declare
+         --  When it cannot be written, it is left as it was and its
+         --  allocations are not asked.
+         Done : constant Boolean := Changed (Zone) with Unreferenced;
+      begin
+         null;
+      end;
    end Wrap;
 
    --  Put back each zone's own functions (Wrapping False) or the wrappers.
@@ -285,10 +289,10 @@ package body Hostkit.Foreign_Allocations is
             end Change;
 
             function Changed is new With_Table_Writable (Change);
+            --  When it cannot be written now, it is left as it is.
+            Done : constant Boolean := Changed (Zone) with Unreferenced;
          begin
-            if not Changed (Zone) then
-               null;  --  Cannot be written now: left as it is.
-            end if;
+            null;
          end;
       end loop;
    end Put_All;
