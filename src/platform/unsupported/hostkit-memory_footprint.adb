@@ -7,4 +7,6 @@ package body Hostkit.Memory_Footprint is
       return False;
    end Current;
 
+   procedure Give_Back is null;
+
 end Hostkit.Memory_Footprint;

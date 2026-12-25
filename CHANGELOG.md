@@ -31,7 +31,8 @@ recently enough to matter to somebody pinning it; the history before that is in
   takes in GPU memory on Apple silicon), private committed bytes on Windows
   (`GetProcessMemoryInfo`); False elsewhere. It allocates nothing, so a
   program's own allocator can call it, as one keeping itself within a bound
-  where `Memory_Ceiling` cannot.
+  where `Memory_Ceiling` cannot. `Give_Back` has the C allocator return
+  what it keeps of freed blocks, so the footprint shows what is in use.
 - **`Hostkit.Memory_Ceiling`: a memory ceiling the host enforces.** `Lower`
   has the host refuse this process memory past a number of bytes, only ever
   lowering a ceiling a user or parent set; `Ceiling` reads it back. Linux sets

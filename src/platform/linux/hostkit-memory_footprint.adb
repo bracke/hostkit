@@ -60,4 +60,13 @@ package body Hostkit.Memory_Footprint is
       return True;
    end Current;
 
+   function C_Trim (Pad : Interfaces.C.size_t) return Interfaces.C.int
+     with Import, Convention => C, External_Name => "malloc_trim";
+
+   procedure Give_Back is
+      Trimmed : constant Interfaces.C.int := C_Trim (0) with Unreferenced;
+   begin
+      null;
+   end Give_Back;
+
 end Hostkit.Memory_Footprint;

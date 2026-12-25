@@ -29,4 +29,13 @@ package body Hostkit.Memory_Footprint is
       return True;
    end Current;
 
+   function Heap_Min return Interfaces.C.int
+     with Import, Convention => C, External_Name => "_heapmin";
+
+   procedure Give_Back is
+      Shrunk : constant Interfaces.C.int := Heap_Min with Unreferenced;
+   begin
+      null;
+   end Give_Back;
+
 end Hostkit.Memory_Footprint;

@@ -27,7 +27,7 @@ is
    Taken : constant := 64 * MiB;
 
    Known : constant Boolean := Hostkit.Host.Current in Hostkit.Host.Linux | Hostkit.Host.MacOS | Hostkit.Host.Windows;
-   Before, After : Hostkit.Memory_Footprint.Amount;
+   Before, After, Final : Hostkit.Memory_Footprint.Amount;
    Block : System.Address;
 begin
    Assert (Hostkit.Memory_Footprint.Current (Before) = Known, "only Linux, macOS and Windows can tell");
@@ -46,4 +46,10 @@ begin
    C_Free (Block);
    Assert (After >= Before + Taken / 2,
            "64 MiB written moved the footprint from" & Before'Image & " to" & After'Image);
+
+   --  Freed and given back, the block no longer counts.
+   Hostkit.Memory_Footprint.Give_Back;
+   Assert (Hostkit.Memory_Footprint.Current (Final), "the host could tell before, and not now");
+   Assert (Final + Taken / 2 <= After,
+           "64 MiB freed and given back left the footprint at" & Final'Image & " from" & After'Image);
 end Test_The_Footprint_Counts_Memory_C_Takes;

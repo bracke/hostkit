@@ -38,4 +38,13 @@ package body Hostkit.Memory_Footprint is
       return True;
    end Current;
 
+   function Pressure_Relief (Zone : System.Address; Goal : Interfaces.C.size_t) return Interfaces.C.size_t
+     with Import, Convention => C, External_Name => "malloc_zone_pressure_relief";
+
+   procedure Give_Back is
+      Relieved : constant Interfaces.C.size_t := Pressure_Relief (System.Null_Address, 0) with Unreferenced;
+   begin
+      null;
+   end Give_Back;
+
 end Hostkit.Memory_Footprint;
