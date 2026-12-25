@@ -24,8 +24,8 @@ procedure Foreign is
    --  start with the zones wrapped, 8 when it did not exit 0; 9 when, with no
    --  function installed again, a large malloc was refused; 11 when a child
    --  would not start on a pseudo-terminal in its own session, 12 when that
-   --  one did not exit 0. Elsewhere 20 when Install claimed a hook. 0 when
-   --  all held.
+   --  one did not exit 0. Elsewhere 20 when Install claimed a hook, 21
+   --  when it refused without saying why. 0 when all held.
 
    use type System.Address;
    use type Interfaces.C.size_t;
@@ -95,8 +95,10 @@ procedure Foreign is
       Stage ("install");
       if Hostkit.Foreign_Allocations.Install (Under_Bound'Unrestricted_Access) /= Hooked then
          if not Hooked then
-            return 20;
-         elsif Hostkit.Host.Machine_Name = "arm64" then
+            return (if Hostkit.Foreign_Allocations.Refusal = "" then 21 else 20);
+         end if;
+         Stage ("Install refused: " & Hostkit.Foreign_Allocations.Refusal);
+         if Hostkit.Host.Machine_Name = "arm64" then
             --  Apple silicon's allocator does not go through the zone
             --  tables, and Install says so: nothing more to check there.
             Stage ("not reached on arm64, as Install said");
@@ -104,7 +106,8 @@ procedure Foreign is
          end if;
          return 1;
       elsif not Hooked then
-         return 0;
+         --  Refused, as it must be here, and saying why.
+         return (if Hostkit.Foreign_Allocations.Refusal = "" then 21 else 0);
       end if;
 
       Stage ("refusals");

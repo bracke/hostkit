@@ -361,14 +361,28 @@ package body Hostkit.Foreign_Allocations is
    function Default_Zone return System.Address
      with Import, Convention => C, External_Name => "malloc_default_zone";
 
+   type Reason is (None, No_Fork_Handlers, No_Zones, None_Writable, Small_Missed, Large_Missed);
+   Last_Refusal : Reason := None;
+
+   function Refusal return String is
+     (case Last_Refusal is
+         when None             => "",
+         when No_Fork_Handlers => "pthread_atfork refused the fork handlers",
+         when No_Zones         => "malloc_get_all_zones listed no zone",
+         when None_Writable    => "no zone's table could be written",
+         when Small_Missed     => "malloc of a small block did not come to the wrapped zones",
+         when Large_Missed     => "malloc of a large block did not come to the wrapped zones");
+
    function Install (Admit : Admit_Function) return Boolean is
       Zones : aliased System.Address := System.Null_Address;
       Count : aliased Interfaces.C.unsigned := 0;
    begin
       Gate := Admit;
+      Last_Refusal := None;
       if not Handlers_Set then
          Handlers_Set := At_Fork (Before_Fork'Access, After_Fork_Parent'Access, After_Fork_Child'Access) = 0;
          if not Handlers_Set then
+            Last_Refusal := No_Fork_Handlers;
             return False;
          end if;
       end if;
@@ -384,19 +398,33 @@ package body Hostkit.Foreign_Allocations is
                   Wrap (Zone);
                end loop;
             end;
+         else
+            Last_Refusal := No_Zones;
+            return False;
+         end if;
+         if Wrapped = 0 then
+            Last_Refusal := None_Writable;
+            return False;
          end if;
          --  Small and large blocks come from different zones: both must ask.
          --  On Intel CI malloc came to them only through the default zone,
          --  which forwards to the registered ones without their tables, so
          --  that one is wrapped too when they alone are not reached.
-         if Wrapped > 0 and then not Both_Come_Through then
+         if not Both_Come_Through then
             Wrap (Default_Zone);
-            if not Both_Come_Through then
+            if not Comes_Through (64) then
+               Last_Refusal := Small_Missed;
+            elsif not Comes_Through (4 * 1_024 * 1_024) then
+               Last_Refusal := Large_Missed;
+            end if;
+            if Last_Refusal /= None then
                Put_All (Wrapping => False);
                Wrapped := 0;
+               return False;
             end if;
          end if;
       end if;
+      Last_Refusal := None;
       return Wrapped > 0;
    end Install;
 

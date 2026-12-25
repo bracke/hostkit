@@ -7,4 +7,6 @@ package body Hostkit.Foreign_Allocations is
       return False;
    end Install;
 
+   function Refusal return String is ("this host offers no hook into its C allocator");
+
 end Hostkit.Foreign_Allocations;

@@ -32,4 +32,8 @@ package Hostkit.Foreign_Allocations is
    --  the allocator does not come to it.
    function Install (Admit : Admit_Function) return Boolean;
 
+   --  Why the last Install was False, in words for a log; empty when it was
+   --  True or none was called.
+   function Refusal return String;
+
 end Hostkit.Foreign_Allocations;
