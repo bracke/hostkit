@@ -17,6 +17,18 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Memory_Ceiling`: a memory ceiling the host enforces.** `Lower`
+  has the host refuse this process memory past a number of bytes, only ever
+  lowering a ceiling a user or parent set; `Ceiling` reads it back. Linux sets
+  the soft data-size limit, which counts every private writable mapping since
+  4.7. Windows puts the process in a job object with a process-memory limit,
+  nested in any job it is already in, and lets the programs it starts break
+  away silently. macOS answers False: it keeps a lowered data-size limit but
+  counts nothing malloc maps against it, which the test's companion shows by
+  allocating past one.
+- **`Hostkit.Allocations.Usable_Size`: what malloc really gave a block**
+  (malloc_usable_size, malloc_size, _msize), for a program that counts its own
+  allocations and must take back on free what it added.
 - **`Hostkit.Drag_Out`: dragging files out of a window into another program.**
   `Start` takes over a drag that left a GLFW window and carries the files'
   paths to the program under the pointer, which copies or moves them; it

@@ -16,6 +16,7 @@ with Hostkit;
 with Hostkit.Descriptors;
 with Hostkit.Fs;
 with Hostkit.Limits;
+with Hostkit.Memory_Ceiling;
 with Hostkit.Locks;
 with Hostkit.Metadata;
 with Hostkit.Microphone;
@@ -353,6 +354,27 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class);
 
    procedure Test_The_Open_File_Limit_Is_What_Stops_An_Open
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
+   --  A memory ceiling refuses what is past it, or the host says it has none.
+   --
+   --  Run in a companion process, since a lowered ceiling stays lowered. On
+   --  Linux and Windows the ceiling is lowered and a block past it refused; on
+   --  macOS Lower refuses, and the companion then shows why: a lowered
+   --  data-size limit there lets the same block through.
+   procedure Test_A_Memory_Ceiling_Refuses_What_Is_Past_It
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
+   procedure Test_A_Memory_Ceiling_Refuses_What_Is_Past_It
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
+   --  A block holds at least what was asked for, and the allocator says so.
+   procedure Test_A_Block_Holds_What_Was_Asked_For
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
+   procedure Test_A_Block_Holds_What_Was_Asked_For
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
@@ -713,6 +735,12 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_The_Open_File_Limit_Is_What_Stops_An_Open'Access,
          "the open-file limit is the one that stops a file from opening");
+      Register_Routine
+        (T, Test_A_Memory_Ceiling_Refuses_What_Is_Past_It'Access,
+         "a memory ceiling refuses what is past it, or the host says it has none");
+      Register_Routine
+        (T, Test_A_Block_Holds_What_Was_Asked_For'Access,
+         "a block holds at least what was asked for, and the allocator says so");
       Register_Routine
         (T, Test_Every_Named_Limit_Is_Answered'Access,
          "every limit this library names is one this host answers about");

@@ -20,7 +20,7 @@ project Hostkit_Tests is
    for Main use
      ("hostkit_tests.adb", "noop.adb", "failing.adb", "sleeper.adb", "echoer.adb",
       "env_reader.adb", "terminal_reporter.adb", "busy_watcher.adb", "leaver.adb", "restarter.adb", "watched.adb", "orphaner.adb",
-      "where_started.adb");
+      "where_started.adb", "ceiling.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use
