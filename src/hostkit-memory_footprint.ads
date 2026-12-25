@@ -7,8 +7,7 @@ with Interfaces;
 --
 --  Linux counts resident memory (/proc/self/statm); macOS the physical
 --  footprint the system's memory pressure judges a process by, which on Apple
---  silicon takes in GPU memory too (TASK_VM_INFO), less what the C allocator
---  holds and is not using (malloc_zone_statistics); Windows the private bytes
+--  silicon takes in GPU memory too (TASK_VM_INFO); Windows the private bytes
 --  committed (GetProcessMemoryInfo). Other hosts cannot tell.
 --
 --  Allocates nothing, so a program's own allocator can call it.
@@ -26,7 +25,8 @@ package Hostkit.Memory_Footprint is
    --  so the footprint shows what is in use: macOS keeps large freed blocks
    --  cached and counted (malloc_zone_pressure_relief), glibc keeps its
    --  heap's top (malloc_trim), the Windows C run-time its heap
-   --  (_heapmin). Takes the allocator's locks: not for inside the allocator
+   --  (_heapmin). Apple silicon's allocator, in CI, kept a freed 64 MiB
+   --  block counted even so. Takes the allocator's locks: not for inside the allocator
    --  while one is held. Nothing where the host has no such call.
    procedure Give_Back;
 

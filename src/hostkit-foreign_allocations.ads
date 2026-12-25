@@ -11,7 +11,10 @@ with Interfaces.C;
 --  typed variants later zone versions added, so what comes through those is
 --  not asked. Zones created later are not wrapped. Around a fork each zone
 --  gets its own functions back, and only the parent is wrapped again.
---  Other hosts offer no such hook: Install is False there.
+--  Install then checks that malloc, of a small block and a large one,
+--  really comes to the wrappers, and when not puts the zones back and is
+--  False: Apple silicon's allocator, in CI, does not go through the zone
+--  tables. Other hosts offer no such hook: Install is False there too.
 package Hostkit.Foreign_Allocations is
 
    --  Whether Bytes more may be allocated. Called from inside the
@@ -24,7 +27,8 @@ package Hostkit.Foreign_Allocations is
    --  Called again, it changes the function and wraps nothing twice.
    --
    --  @param Admit The function asked, or null.
-   --  @return False where the host offers no hook, or none could be put in.
+   --  @return False where the host offers no hook, none could be put in, or
+   --  the allocator does not come to it.
    function Install (Admit : Admit_Function) return Boolean;
 
 end Hostkit.Foreign_Allocations;

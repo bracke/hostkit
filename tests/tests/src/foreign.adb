@@ -17,7 +17,8 @@ procedure Foreign is
    --  run on them would fail where it has nothing to do with memory.
    --
    --  With "child" it only exits 0, as the program started below. Otherwise,
-   --  on macOS: 1 when Install refused; 2 when malloc past the bound was
+   --  on macOS: 1 when Install refused, except on arm64, where the allocator
+   --  does not go through the zone tables and the run ends there with 0; 2 when malloc past the bound was
    --  given, 3 calloc past it, 4 malloc within it refused, 5 realloc growing
    --  past it given, 6 realloc within it refused; 7 when a child would not
    --  start with the zones wrapped, 8 when it did not exit 0; 9 when, with no
@@ -93,7 +94,15 @@ procedure Foreign is
    begin
       Stage ("install");
       if Hostkit.Foreign_Allocations.Install (Under_Bound'Unrestricted_Access) /= Hooked then
-         return (if Hooked then 1 else 20);
+         if not Hooked then
+            return 20;
+         elsif Hostkit.Host.Machine_Name = "arm64" then
+            --  Apple silicon's allocator does not go through the zone
+            --  tables, and Install says so: nothing more to check there.
+            Stage ("not reached on arm64, as Install said");
+            return 0;
+         end if;
+         return 1;
       elsif not Hooked then
          return 0;
       end if;

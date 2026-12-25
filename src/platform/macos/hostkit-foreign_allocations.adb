@@ -75,10 +75,19 @@ package body Hostkit.Foreign_Allocations is
       return null;
    end Own;
 
+   --  Set while Install checks that the wrappers are reached, and set by
+   --  them when they are: an allocator that does not go through the zone
+   --  tables (Apple silicon CI: malloc never came to them) is no hook.
+   Probing, Reached : Boolean := False with Atomic;
+
    --  Whether Bytes may be given; on no, errno says why.
    function Admitted (Bytes : Size_T) return Boolean is
       Ask : constant Admit_Function := Gate;
    begin
+      if Probing then
+         Reached := True;
+         return True;
+      end if;
       if Ask = null or else Ask (Bytes) then
          return True;
       end if;
@@ -325,6 +334,23 @@ package body Hostkit.Foreign_Allocations is
 
    Handlers_Set : Boolean := False;
 
+   function C_Malloc (Size : Size_T) return System.Address
+     with Import, Convention => C, External_Name => "malloc";
+   procedure C_Free (Block : System.Address)
+     with Import, Convention => C, External_Name => "free";
+
+   --  Whether malloc of Size comes to the wrappers.
+   function Comes_Through (Size : Size_T) return Boolean is
+      Block : System.Address;
+   begin
+      Reached := False;
+      Probing := True;
+      Block := C_Malloc (Size);
+      Probing := False;
+      C_Free (Block);
+      return Reached;
+   end Comes_Through;
+
    function Install (Admit : Admit_Function) return Boolean is
       Zones : aliased System.Address := System.Null_Address;
       Count : aliased Interfaces.C.unsigned := 0;
@@ -348,6 +374,11 @@ package body Hostkit.Foreign_Allocations is
                   Wrap (Zone);
                end loop;
             end;
+         end if;
+         --  Small and large blocks come from different zones: both must ask.
+         if Wrapped > 0 and then not (Comes_Through (64) and then Comes_Through (4 * 1_024 * 1_024)) then
+            Put_All (Wrapping => False);
+            Wrapped := 0;
          end if;
       end if;
       return Wrapped > 0;

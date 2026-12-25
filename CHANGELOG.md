@@ -29,7 +29,7 @@ recently enough to matter to somebody pinning it; the history before that is in
   counts it.** `Current` reads every library's allocations together, C
   libraries and drivers included: resident memory on Linux
   (`/proc/self/statm`), the physical footprint on macOS (`TASK_VM_INFO`, which
-  takes in GPU memory on Apple silicon) less what the allocator holds unused, private committed bytes on Windows
+  takes in GPU memory on Apple silicon), private committed bytes on Windows
   (`GetProcessMemoryInfo`); False elsewhere. It allocates nothing, so a
   program's own allocator can call it, as one keeping itself within a bound
   where `Memory_Ceiling` cannot. `Give_Back` has the C allocator return
