@@ -25,7 +25,8 @@ recently enough to matter to somebody pinning it; the history before that is in
   options and typed variants of later zone versions are untouched. Around a
   fork the zones get their own functions back, and only the parent is
   wrapped again. Install checks that malloc comes to the wrappers, and is
-  False when not (Apple silicon); `Refusal` says why. False elsewhere.
+  False when not (Apple silicon); small blocks on Intel are not asked.
+  `Refusal` says why. False elsewhere.
 - **`Hostkit.Memory_Footprint`: the memory the process holds, as its host
   counts it.** `Current` reads every library's allocations together, C
   libraries and drivers included: resident memory on Linux

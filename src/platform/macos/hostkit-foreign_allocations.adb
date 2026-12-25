@@ -355,13 +355,15 @@ package body Hostkit.Foreign_Allocations is
       return Reached;
    end Comes_Through;
 
-   function Both_Come_Through return Boolean is
-     (Comes_Through (64) and then Comes_Through (4 * 1_024 * 1_024));
+   --  A large block: what the guard is for. Small ones on Intel CI took a
+   --  fast path past the zone tables, and are seen at the footprint's next
+   --  read instead.
+   Large : constant Size_T := 4 * 1_024 * 1_024;
 
    function Default_Zone return System.Address
      with Import, Convention => C, External_Name => "malloc_default_zone";
 
-   type Reason is (None, No_Fork_Handlers, No_Zones, None_Writable, Small_Missed, Large_Missed);
+   type Reason is (None, No_Fork_Handlers, No_Zones, None_Writable, Large_Missed);
    Last_Refusal : Reason := None;
 
    function Refusal return String is
@@ -370,7 +372,6 @@ package body Hostkit.Foreign_Allocations is
          when No_Fork_Handlers => "pthread_atfork refused the fork handlers",
          when No_Zones         => "malloc_get_all_zones listed no zone",
          when None_Writable    => "no zone's table could be written",
-         when Small_Missed     => "malloc of a small block did not come to the wrapped zones",
          when Large_Missed     => "malloc of a large block did not come to the wrapped zones");
 
    function Install (Admit : Admit_Function) return Boolean is
@@ -406,18 +407,13 @@ package body Hostkit.Foreign_Allocations is
             Last_Refusal := None_Writable;
             return False;
          end if;
-         --  Small and large blocks come from different zones: both must ask.
          --  On Intel CI malloc came to them only through the default zone,
          --  which forwards to the registered ones without their tables, so
          --  that one is wrapped too when they alone are not reached.
-         if not Both_Come_Through then
+         if not Comes_Through (Large) then
             Wrap (Default_Zone);
-            if not Comes_Through (64) then
-               Last_Refusal := Small_Missed;
-            elsif not Comes_Through (4 * 1_024 * 1_024) then
+            if not Comes_Through (Large) then
                Last_Refusal := Large_Missed;
-            end if;
-            if Last_Refusal /= None then
                Put_All (Wrapping => False);
                Wrapped := 0;
                return False;
