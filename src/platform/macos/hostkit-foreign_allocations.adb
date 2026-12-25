@@ -43,32 +43,33 @@ package body Hostkit.Foreign_Allocations is
      with Convention => C;
 
    --  malloc_zone_t (<malloc/malloc.h>), through the typed operations of
-   --  version 16. A field past what a zone's version has is not touched.
+   --  version 16; a field's comment names the version that added it. A
+   --  field past what a zone's version has is not touched.
    type Zone_Table is record
-      Reserved_1, Reserved_2 : System.Address;
-      Size                 : Size_Fn;
-      Malloc               : Malloc_Fn;
-      Calloc               : Calloc_Fn;
-      Valloc               : Malloc_Fn;
-      Free                 : System.Address;
-      Realloc              : Realloc_Fn;
-      Destroy              : System.Address;
-      Name                 : System.Address;
-      Batch_Malloc         : System.Address;
-      Batch_Free           : System.Address;
-      Introspect           : System.Address;
-      Version              : Interfaces.C.unsigned;
-      Memalign             : Memalign_Fn;               --  5
-      Free_Definite_Size   : System.Address;            --  6
-      Pressure_Relief      : System.Address;            --  8
-      Claimed_Address      : System.Address;            --  10
-      Try_Free_Default     : System.Address;            --  13
-      Malloc_With_Options  : Options_Fn;                --  15
-      Typed_Malloc         : Typed_Malloc_Fn;           --  16
-      Typed_Calloc         : Typed_Calloc_Fn;
-      Typed_Realloc        : Typed_Realloc_Fn;
-      Typed_Memalign       : Typed_Memalign_Fn;
-      Typed_With_Options   : Typed_Options_Fn;
+      Reserved_1, Reserved_2 : System.Address := System.Null_Address;
+      Size                 : Size_Fn := null;
+      Malloc               : Malloc_Fn := null;
+      Calloc               : Calloc_Fn := null;
+      Valloc               : Malloc_Fn := null;
+      Free                 : System.Address := System.Null_Address;
+      Realloc              : Realloc_Fn := null;
+      Destroy              : System.Address := System.Null_Address;
+      Name                 : System.Address := System.Null_Address;
+      Batch_Malloc         : System.Address := System.Null_Address;
+      Batch_Free           : System.Address := System.Null_Address;
+      Introspect           : System.Address := System.Null_Address;
+      Version              : Interfaces.C.unsigned := 0;
+      Memalign             : Memalign_Fn := null;  --  5
+      Free_Definite_Size   : System.Address := System.Null_Address;  --  6
+      Pressure_Relief      : System.Address := System.Null_Address;  --  8
+      Claimed_Address      : System.Address := System.Null_Address;  --  10
+      Try_Free_Default     : System.Address := System.Null_Address;  --  13
+      Malloc_With_Options  : Options_Fn := null;  --  15
+      Typed_Malloc         : Typed_Malloc_Fn := null;  --  16
+      Typed_Calloc         : Typed_Calloc_Fn := null;
+      Typed_Realloc        : Typed_Realloc_Fn := null;
+      Typed_Memalign       : Typed_Memalign_Fn := null;
+      Typed_With_Options   : Typed_Options_Fn := null;
    end record with Convention => C;
 
    --  A zone wrapped: its own functions, called once admitted, and the
