@@ -379,6 +379,15 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  The host's footprint counts memory C takes and writes, which no
+   --  counter of the program's own allocations sees.
+   procedure Test_The_Footprint_Counts_Memory_C_Takes
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
+   procedure Test_The_Footprint_Counts_Memory_C_Takes
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    --  Every limit this library names is one this host answers about.
    --
    --  The numbers behind the names differ between hosts, and a wrong number is
@@ -742,6 +751,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_A_Block_Holds_What_Was_Asked_For'Access,
          "a block holds at least what was asked for, and the allocator says so");
+      Register_Routine
+        (T, Test_The_Footprint_Counts_Memory_C_Takes'Access,
+         "the host's footprint counts memory C takes and writes");
       Register_Routine
         (T, Test_Every_Named_Limit_Is_Answered'Access,
          "every limit this library names is one this host answers about");

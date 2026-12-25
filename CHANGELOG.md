@@ -17,6 +17,14 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Memory_Footprint`: the memory the process holds, as its host
+  counts it.** `Current` reads every library's allocations together, C
+  libraries and drivers included: resident memory on Linux
+  (`/proc/self/statm`), the physical footprint on macOS (`TASK_VM_INFO`, which
+  takes in GPU memory on Apple silicon), private committed bytes on Windows
+  (`GetProcessMemoryInfo`); False elsewhere. It allocates nothing, so a
+  program's own allocator can call it, as one keeping itself within a bound
+  where `Memory_Ceiling` cannot.
 - **`Hostkit.Memory_Ceiling`: a memory ceiling the host enforces.** `Lower`
   has the host refuse this process memory past a number of bytes, only ever
   lowering a ceiling a user or parent set; `Ceiling` reads it back. Linux sets
