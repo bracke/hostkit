@@ -50,6 +50,12 @@ begin
    --  Freed and given back, the block no longer counts.
    Hostkit.Memory_Footprint.Give_Back;
    Assert (Hostkit.Memory_Footprint.Current (Final), "the host could tell before, and not now");
+   if Final + Taken / 2 > After then
+      --  A host may take the pages back a little later: read once more.
+      delay 1.0;
+      Assert (Hostkit.Memory_Footprint.Current (Final), "the host could tell before, and not now");
+   end if;
    Assert (Final + Taken / 2 <= After,
-           "64 MiB freed and given back left the footprint at" & Final'Image & " from" & After'Image);
+           "64 MiB freed and given back left the footprint at" & Final'Image & " (before taking" & Before'Image
+           & ", written" & After'Image & ")");
 end Test_The_Footprint_Counts_Memory_C_Takes;

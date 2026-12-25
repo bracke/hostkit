@@ -1,4 +1,5 @@
 with Ada.Command_Line;
+with Ada.Text_IO;
 with Ada.Strings.Unbounded;
 
 with Interfaces.C;
@@ -77,18 +78,27 @@ procedure Foreign is
       return Bad_End;
    end Run_Child;
 
+   --  Say which stage is next, so a log shows where one stopped.
+   procedure Stage (Name : String) is
+   begin
+      Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "foreign: " & Name);
+      Ada.Text_IO.Flush (Ada.Text_IO.Standard_Error);
+   end Stage;
+
    function Check return Natural is
       Hooked : constant Boolean := Hostkit.Host.Current = Hostkit.Host.MacOS;
       Block, Grown : System.Address;
       Plain : Hostkit.Spawn.Options;
       Code  : Natural;
    begin
+      Stage ("install");
       if Hostkit.Foreign_Allocations.Install (Under_Bound'Unrestricted_Access) /= Hooked then
          return (if Hooked then 1 else 20);
       elsif not Hooked then
          return 0;
       end if;
 
+      Stage ("refusals");
       if C_Malloc (200 * MiB) /= System.Null_Address then
          return 2;
       elsif C_Calloc (200, MiB) /= System.Null_Address then
@@ -107,6 +117,7 @@ procedure Foreign is
       end if;
       C_Free (Grown);
 
+      Stage ("plain child");
       Code := Run_Child (Plain, 7, 8);
       if Code /= 0 then
          return Code;
@@ -120,6 +131,7 @@ procedure Foreign is
             if not Hostkit.Pty.Open (Terminal) or else not Hostkit.Pty.Attach (Terminal, Attached) then
                return 11;
             end if;
+            Stage ("child on a terminal");
             Code := Run_Child (Attached, 11, 12);
             Hostkit.Pty.Close_Device (Terminal);
             if Code /= 0 then
@@ -128,6 +140,7 @@ procedure Foreign is
          end;
       end if;
 
+      Stage ("no function");
       if not Hostkit.Foreign_Allocations.Install (null) then
          return 1;
       end if;

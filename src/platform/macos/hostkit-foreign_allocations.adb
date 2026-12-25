@@ -71,10 +71,12 @@ package body Hostkit.Foreign_Allocations is
       Typed_With_Options   : Typed_Options_Fn;
    end record with Convention => C;
 
-   --  A zone wrapped, and its own functions, called once admitted.
+   --  A zone wrapped: its own functions, called once admitted, and the
+   --  wrappers put in their place (null where a function was left alone).
    type Original is record
       Zone : System.Address := System.Null_Address;
       Copy : Zone_Table;
+      Mine : Zone_Table;
    end record;
 
    Max_Zones : constant := 32;
@@ -230,8 +232,47 @@ package body Hostkit.Foreign_Allocations is
 
    package Tables is new System.Address_To_Access_Conversions (Zone_Table);
 
-   function Default_Zone return System.Address
-     with Import, Convention => C, External_Name => "malloc_default_zone";
+   --  Write into Table the functions Item kept (Wrapping False) or the
+   --  wrappers it put in their place, for each function wrapped.
+   procedure Put (Table : in out Zone_Table; Item : Original; Wrapping : Boolean; Version : Interfaces.C.unsigned) is
+      Source : constant Zone_Table := (if Wrapping then Item.Mine else Item.Copy);
+   begin
+      if Item.Mine.Malloc /= null then
+         Table.Malloc := Source.Malloc;
+      end if;
+      if Item.Mine.Calloc /= null then
+         Table.Calloc := Source.Calloc;
+      end if;
+      if Item.Mine.Valloc /= null then
+         Table.Valloc := Source.Valloc;
+      end if;
+      if Item.Mine.Realloc /= null then
+         Table.Realloc := Source.Realloc;
+      end if;
+      if Item.Mine.Memalign /= null then
+         Table.Memalign := Source.Memalign;
+      end if;
+      if Version >= 15 and then Item.Mine.Malloc_With_Options /= null then
+         Table.Malloc_With_Options := Source.Malloc_With_Options;
+      end if;
+      if Version >= 16 then
+         if Item.Mine.Typed_Malloc /= null then
+            Table.Typed_Malloc := Source.Typed_Malloc;
+         end if;
+         if Item.Mine.Typed_Calloc /= null then
+            Table.Typed_Calloc := Source.Typed_Calloc;
+         end if;
+         if Item.Mine.Typed_Realloc /= null then
+            Table.Typed_Realloc := Source.Typed_Realloc;
+         end if;
+         if Item.Mine.Typed_Memalign /= null then
+            Table.Typed_Memalign := Source.Typed_Memalign;
+         end if;
+         if Item.Mine.Typed_With_Options /= null then
+            Table.Typed_With_Options := Source.Typed_With_Options;
+         end if;
+      end if;
+   end Put;
 
    --  Wrap Zone's allocating functions, as far as its version has them: its
    --  own are kept first, then each is replaced that it has.
@@ -240,6 +281,7 @@ package body Hostkit.Foreign_Allocations is
       Version : Interfaces.C.unsigned;
       Locked  : Boolean;
       Kept    : Zone_Table;
+      Mine    : Zone_Table;
    begin
       if Zone = System.Null_Address or else Own (Zone) /= null or else Wrapped = Max_Zones then
          return;
@@ -267,55 +309,90 @@ package body Hostkit.Foreign_Allocations is
          Kept.Typed_Memalign := Table.Typed_Memalign;
          Kept.Typed_With_Options := Table.Typed_With_Options;
       end if;
-      Originals (Wrapped + 1) := (Zone => Zone, Copy => Kept);
-      Wrapped := Wrapped + 1;
-
-      if Kept.Malloc /= null then
-         Table.Malloc := Wrapped_Malloc'Access;
-      end if;
-      if Kept.Calloc /= null then
-         Table.Calloc := Wrapped_Calloc'Access;
-      end if;
-      if Kept.Valloc /= null then
-         Table.Valloc := Wrapped_Valloc'Access;
-      end if;
-      if Kept.Realloc /= null and then Kept.Size /= null then
-         Table.Realloc := Wrapped_Realloc'Access;
-      end if;
-      if Kept.Memalign /= null then
-         Table.Memalign := Wrapped_Memalign'Access;
-      end if;
-      if Kept.Malloc_With_Options /= null then
-         Table.Malloc_With_Options := Wrapped_Options'Access;
-      end if;
+      Mine := (others => <>);
+      Mine.Malloc := (if Kept.Malloc /= null then Wrapped_Malloc'Access else null);
+      Mine.Calloc := (if Kept.Calloc /= null then Wrapped_Calloc'Access else null);
+      Mine.Valloc := (if Kept.Valloc /= null then Wrapped_Valloc'Access else null);
+      Mine.Realloc := (if Kept.Realloc /= null and then Kept.Size /= null then Wrapped_Realloc'Access else null);
+      Mine.Memalign := (if Kept.Memalign /= null then Wrapped_Memalign'Access else null);
+      Mine.Malloc_With_Options := (if Kept.Malloc_With_Options /= null then Wrapped_Options'Access else null);
       if Version >= 16 then
-         if Kept.Typed_Malloc /= null then
-            Table.Typed_Malloc := Wrapped_Typed_Malloc'Access;
-         end if;
-         if Kept.Typed_Calloc /= null then
-            Table.Typed_Calloc := Wrapped_Typed_Calloc'Access;
-         end if;
-         if Kept.Typed_Realloc /= null and then Kept.Size /= null then
-            Table.Typed_Realloc := Wrapped_Typed_Realloc'Access;
-         end if;
-         if Kept.Typed_Memalign /= null then
-            Table.Typed_Memalign := Wrapped_Typed_Memalign'Access;
-         end if;
-         if Kept.Typed_With_Options /= null then
-            Table.Typed_With_Options := Wrapped_Typed_Options'Access;
-         end if;
+         Mine.Typed_Malloc := (if Kept.Typed_Malloc /= null then Wrapped_Typed_Malloc'Access else null);
+         Mine.Typed_Calloc := (if Kept.Typed_Calloc /= null then Wrapped_Typed_Calloc'Access else null);
+         Mine.Typed_Realloc :=
+           (if Kept.Typed_Realloc /= null and then Kept.Size /= null then Wrapped_Typed_Realloc'Access else null);
+         Mine.Typed_Memalign := (if Kept.Typed_Memalign /= null then Wrapped_Typed_Memalign'Access else null);
+         Mine.Typed_With_Options :=
+           (if Kept.Typed_With_Options /= null then Wrapped_Typed_Options'Access else null);
       end if;
+      Originals (Wrapped + 1) := (Zone => Zone, Copy => Kept, Mine => Mine);
+      Wrapped := Wrapped + 1;
+      Put (Table.all, Originals (Wrapped), Wrapping => True, Version => Version);
 
       if Locked and then not Set_Writable (Zone, False) then
          null;  --  Left writable: the zone still works, only less guarded.
       end if;
    end Wrap;
 
+   --  Put back each zone's own functions (Wrapping False) or the wrappers.
+   procedure Put_All (Wrapping : Boolean) is
+   begin
+      for Index in 1 .. Wrapped loop
+         declare
+            Zone    : constant System.Address := Originals (Index).Zone;
+            Table   : constant Tables.Object_Pointer := Tables.To_Pointer (Zone);
+            Version : constant Interfaces.C.unsigned := Table.Version;
+            Locked  : constant Boolean := Version >= 8;
+         begin
+            if not Locked or else Set_Writable (Zone, True) then
+               Put (Table.all, Originals (Index), Wrapping, Version);
+               if Locked and then not Set_Writable (Zone, False) then
+                  null;
+               end if;
+            end if;
+         end;
+      end loop;
+   end Put_All;
+
+   --  A forked child must reach exec with nothing of this program's in its
+   --  allocator, and CI on Apple silicon showed one that never did with the
+   --  zones wrapped: each fork unwraps them first, and only the parent wraps
+   --  them again. The child keeps none, and Wrapped is 0 there.
+   procedure Before_Fork with Convention => C;
+   procedure Before_Fork is
+   begin
+      Put_All (Wrapping => False);
+   end Before_Fork;
+
+   procedure After_Fork_Parent with Convention => C;
+   procedure After_Fork_Parent is
+   begin
+      Put_All (Wrapping => True);
+   end After_Fork_Parent;
+
+   procedure After_Fork_Child with Convention => C;
+   procedure After_Fork_Child is
+   begin
+      Wrapped := 0;
+   end After_Fork_Child;
+
+   type Fork_Handler is access procedure with Convention => C;
+   function At_Fork (Prepare, Parent, Child : Fork_Handler) return Interfaces.C.int
+     with Import, Convention => C, External_Name => "pthread_atfork";
+
+   Handlers_Set : Boolean := False;
+
    function Install (Admit : Admit_Function) return Boolean is
       Zones : aliased System.Address := System.Null_Address;
       Count : aliased Interfaces.C.unsigned := 0;
    begin
       Gate := Admit;
+      if not Handlers_Set then
+         Handlers_Set := At_Fork (Before_Fork'Access, After_Fork_Parent'Access, After_Fork_Child'Access) = 0;
+         if not Handlers_Set then
+            return False;
+         end if;
+      end if;
       if Wrapped = 0 then
          if All_Zones (Task_Self, System.Null_Address, Zones'Access, Count'Access) = 0
            and then Zones /= System.Null_Address and then Count > 0
@@ -329,8 +406,6 @@ package body Hostkit.Foreign_Allocations is
                end loop;
             end;
          end if;
-         --  The zone malloc itself is handed, which forwards to the first.
-         Wrap (Default_Zone);
       end if;
       return Wrapped > 0;
    end Install;
