@@ -5,6 +5,8 @@ package body Hostkit.Memory_Footprint is
 
    use type Interfaces.C.int;
    use type Interfaces.Unsigned_32;
+   use type Interfaces.Unsigned_64;
+   use type Interfaces.C.size_t;
 
    --  task_vm_info as words of eight bytes: phys_footprint sits at byte 144,
    --  after eighteen of them (the two 32-bit counts share one), and was added
@@ -24,6 +26,30 @@ package body Hostkit.Memory_Footprint is
       Count  : access Interfaces.Unsigned_32) return Interfaces.C.int
      with Import, Convention => C, External_Name => "task_info";
 
+   --  malloc_statistics_t: blocks_in_use, then size_in_use, max_size_in_use
+   --  and size_allocated, summed over every zone by a null zone.
+   type Statistics is record
+      Blocks_In_Use  : Interfaces.C.unsigned := 0;
+      Size_In_Use    : Interfaces.C.size_t := 0;
+      Max_In_Use     : Interfaces.C.size_t := 0;
+      Size_Allocated : Interfaces.C.size_t := 0;
+   end record with Convention => C;
+
+   procedure Zone_Statistics (Zone : System.Address; Stats : access Statistics)
+     with Import, Convention => C, External_Name => "malloc_zone_statistics";
+
+   --  What the allocator holds and is not using: freed blocks it keeps, which
+   --  the physical footprint still counts (CI on Apple silicon: 64 MiB freed
+   --  and pressure relief asked for stayed counted).
+   function Idle return Amount is
+      Stats : aliased Statistics;
+   begin
+      Zone_Statistics (System.Null_Address, Stats'Access);
+      return
+        (if Stats.Size_Allocated > Stats.Size_In_Use
+         then Amount (Stats.Size_Allocated - Stats.Size_In_Use) else 0);
+   end Idle;
+
    function Current (Value : out Amount) return Boolean is
       Info  : aliased Info_Words := [others => 0];
       Count : aliased Interfaces.Unsigned_32 := Info_Words'Size / 32;
@@ -34,7 +60,11 @@ package body Hostkit.Memory_Footprint is
       then
          return False;
       end if;
-      Value := Info (Footprint_Word);
+      declare
+         Unused : constant Amount := Idle;
+      begin
+         Value := (if Info (Footprint_Word) > Unused then Info (Footprint_Word) - Unused else 0);
+      end;
       return True;
    end Current;
 

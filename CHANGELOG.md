@@ -21,14 +21,15 @@ recently enough to matter to somebody pinning it; the history before that is in
   `Install` has the host's allocator ask a program's function before each
   allocation and fail it as out of memory when told no. On macOS every
   malloc zone registered at the first call has its allocating functions
-  wrapped (malloc, calloc, valloc, realloc growth, memalign, and the options
-  and typed variants of zone versions 15 and 16); frees are untouched. False
-  elsewhere.
+  wrapped (malloc, calloc, valloc, realloc growth, memalign); frees and the
+  options and typed variants of later zone versions are untouched. Around a
+  fork the zones get their own functions back, and only the parent is
+  wrapped again. False elsewhere.
 - **`Hostkit.Memory_Footprint`: the memory the process holds, as its host
   counts it.** `Current` reads every library's allocations together, C
   libraries and drivers included: resident memory on Linux
   (`/proc/self/statm`), the physical footprint on macOS (`TASK_VM_INFO`, which
-  takes in GPU memory on Apple silicon), private committed bytes on Windows
+  takes in GPU memory on Apple silicon) less what the allocator holds unused, private committed bytes on Windows
   (`GetProcessMemoryInfo`); False elsewhere. It allocates nothing, so a
   program's own allocator can call it, as one keeping itself within a bound
   where `Memory_Ceiling` cannot. `Give_Back` has the C allocator return

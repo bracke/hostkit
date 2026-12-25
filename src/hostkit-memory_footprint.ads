@@ -7,7 +7,8 @@ with Interfaces;
 --
 --  Linux counts resident memory (/proc/self/statm); macOS the physical
 --  footprint the system's memory pressure judges a process by, which on Apple
---  silicon takes in GPU memory too (TASK_VM_INFO); Windows the private bytes
+--  silicon takes in GPU memory too (TASK_VM_INFO), less what the C allocator
+--  holds and is not using (malloc_zone_statistics); Windows the private bytes
 --  committed (GetProcessMemoryInfo). Other hosts cannot tell.
 --
 --  Allocates nothing, so a program's own allocator can call it.

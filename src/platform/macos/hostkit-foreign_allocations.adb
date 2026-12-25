@@ -7,13 +7,12 @@ package body Hostkit.Foreign_Allocations is
    use type Interfaces.C.int;
    use type Interfaces.C.size_t;
    use type Interfaces.C.unsigned;
+   use type Interfaces.Unsigned_32;
+   use type Interfaces.Unsigned_64;
    use type System.Address;
    use type System.Storage_Elements.Integer_Address;
 
    subtype Size_T is Interfaces.C.size_t;
-   subtype Type_Id is Interfaces.Unsigned_64;
-   subtype Options is Interfaces.Unsigned_64;
-
    type Size_Fn is access function (Zone, Ptr : System.Address) return Size_T with Convention => C;
    type Malloc_Fn is access function (Zone : System.Address; Size : Size_T) return System.Address
      with Convention => C;
@@ -23,28 +22,11 @@ package body Hostkit.Foreign_Allocations is
      with Convention => C;
    type Memalign_Fn is access function (Zone : System.Address; Alignment, Size : Size_T) return System.Address
      with Convention => C;
-   type Options_Fn is access function
-     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options) return System.Address
-     with Convention => C;
-   type Typed_Malloc_Fn is access function
-     (Zone : System.Address; Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   type Typed_Calloc_Fn is access function
-     (Zone : System.Address; Count, Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   type Typed_Realloc_Fn is access function
-     (Zone, Ptr : System.Address; Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   type Typed_Memalign_Fn is access function
-     (Zone : System.Address; Alignment, Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   type Typed_Options_Fn is access function
-     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options; Id : Type_Id) return System.Address
-     with Convention => C;
-
-   --  malloc_zone_t (<malloc/malloc.h>), through the typed operations of
-   --  version 16; a field's comment names the version that added it. A
-   --  field past what a zone's version has is not touched.
+   --  malloc_zone_t (<malloc/malloc.h>) through memalign, which version 5
+   --  added: the fields every zone since has kept where they are. The later
+   --  ones (an options variant, then typed variants, which CI on Apple
+   --  silicon showed are not safe to write as guessed) are left alone, so
+   --  allocations that come through them are not asked.
    type Zone_Table is record
       Reserved_1, Reserved_2 : System.Address := System.Null_Address;
       Size                 : Size_Fn := null;
@@ -59,17 +41,7 @@ package body Hostkit.Foreign_Allocations is
       Batch_Free           : System.Address := System.Null_Address;
       Introspect           : System.Address := System.Null_Address;
       Version              : Interfaces.C.unsigned := 0;
-      Memalign             : Memalign_Fn := null;  --  5
-      Free_Definite_Size   : System.Address := System.Null_Address;  --  6
-      Pressure_Relief      : System.Address := System.Null_Address;  --  8
-      Claimed_Address      : System.Address := System.Null_Address;  --  10
-      Try_Free_Default     : System.Address := System.Null_Address;  --  13
-      Malloc_With_Options  : Options_Fn := null;  --  15
-      Typed_Malloc         : Typed_Malloc_Fn := null;  --  16
-      Typed_Calloc         : Typed_Calloc_Fn := null;
-      Typed_Realloc        : Typed_Realloc_Fn := null;
-      Typed_Memalign       : Typed_Memalign_Fn := null;
-      Typed_With_Options   : Typed_Options_Fn := null;
+      Memalign             : Memalign_Fn := null;
    end record with Convention => C;
 
    --  A zone wrapped: its own functions, called once admitted, and the
@@ -152,50 +124,6 @@ package body Hostkit.Foreign_Allocations is
    function Wrapped_Memalign (Zone : System.Address; Alignment, Size : Size_T) return System.Address is
      (if Admitted (Size) then Own (Zone).Memalign (Zone, Alignment, Size) else System.Null_Address);
 
-   function Wrapped_Options
-     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options) return System.Address
-     with Convention => C;
-   function Wrapped_Options
-     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options) return System.Address is
-     (if Admitted (Size) then Own (Zone).Malloc_With_Options (Zone, Alignment, Size, Flags)
-      else System.Null_Address);
-
-   function Wrapped_Typed_Malloc (Zone : System.Address; Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   function Wrapped_Typed_Malloc (Zone : System.Address; Size : Size_T; Id : Type_Id) return System.Address is
-     (if Admitted (Size) then Own (Zone).Typed_Malloc (Zone, Size, Id) else System.Null_Address);
-
-   function Wrapped_Typed_Calloc
-     (Zone : System.Address; Count, Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   function Wrapped_Typed_Calloc
-     (Zone : System.Address; Count, Size : Size_T; Id : Type_Id) return System.Address is
-     (if Admitted (Product (Count, Size)) then Own (Zone).Typed_Calloc (Zone, Count, Size, Id)
-      else System.Null_Address);
-
-   function Wrapped_Typed_Realloc
-     (Zone, Ptr : System.Address; Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   function Wrapped_Typed_Realloc
-     (Zone, Ptr : System.Address; Size : Size_T; Id : Type_Id) return System.Address is
-     (if Growth (Zone, Ptr, Size) = 0 or else Admitted (Growth (Zone, Ptr, Size))
-      then Own (Zone).Typed_Realloc (Zone, Ptr, Size, Id) else System.Null_Address);
-
-   function Wrapped_Typed_Memalign
-     (Zone : System.Address; Alignment, Size : Size_T; Id : Type_Id) return System.Address
-     with Convention => C;
-   function Wrapped_Typed_Memalign
-     (Zone : System.Address; Alignment, Size : Size_T; Id : Type_Id) return System.Address is
-     (if Admitted (Size) then Own (Zone).Typed_Memalign (Zone, Alignment, Size, Id) else System.Null_Address);
-
-   function Wrapped_Typed_Options
-     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options; Id : Type_Id) return System.Address
-     with Convention => C;
-   function Wrapped_Typed_Options
-     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options; Id : Type_Id) return System.Address is
-     (if Admitted (Size) then Own (Zone).Typed_With_Options (Zone, Alignment, Size, Flags, Id)
-      else System.Null_Address);
-
    type Address_List is array (Natural range <>) of System.Address with Convention => C;
 
    function Task_Self return Interfaces.Unsigned_32;
@@ -213,12 +141,40 @@ package body Hostkit.Foreign_Allocations is
    function Page_Size return Interfaces.C.int
      with Import, Convention => C, External_Name => "getpagesize";
 
-   PROT_READ  : constant := 1;
    PROT_WRITE : constant := 2;
 
-   --  The pages Zone's table lies on, made writable (Writable) or read-only:
-   --  from version 8 a zone's table is kept read-only.
-   function Set_Writable (Zone : System.Address; Writable : Boolean) return Boolean is
+   function Region
+     (Target : Interfaces.Unsigned_32; Address, Size : access Interfaces.Unsigned_64;
+      Flavor : Interfaces.C.int; Info : System.Address; Count, Object : access Interfaces.Unsigned_32)
+      return Interfaces.C.int
+     with Import, Convention => C, External_Name => "mach_vm_region";
+
+   VM_REGION_BASIC_INFO_64 : constant := 9;
+   type Region_Info is array (0 .. 9) of Interfaces.Unsigned_32 with Convention => C;
+
+   --  The protection of the page Zone's table starts on, as the host has it.
+   function Protection_At (Zone : System.Address; Protection : out Interfaces.Unsigned_32) return Boolean is
+      At_Zone : constant Interfaces.Unsigned_64 :=
+        Interfaces.Unsigned_64 (System.Storage_Elements.To_Integer (Zone));
+      Start   : aliased Interfaces.Unsigned_64 := At_Zone;
+      Size    : aliased Interfaces.Unsigned_64 := 0;
+      Info    : aliased Region_Info := [others => 0];
+      Count   : aliased Interfaces.Unsigned_32 := Region_Info'Length - 1;
+      Object  : aliased Interfaces.Unsigned_32 := 0;
+   begin
+      Protection := 0;
+      if Region (Task_Self, Start'Access, Size'Access, VM_REGION_BASIC_INFO_64, Info'Address, Count'Access,
+                 Object'Access) /= 0
+        or else Start > At_Zone
+      then
+         return False;
+      end if;
+      Protection := Info (0);
+      return True;
+   end Protection_At;
+
+   --  Give the pages Zone's table lies on Protection.
+   function Protect_Table (Zone : System.Address; Protection : Interfaces.Unsigned_32) return Boolean is
       Page  : constant System.Storage_Elements.Integer_Address :=
         System.Storage_Elements.Integer_Address (Page_Size);
       First : constant System.Storage_Elements.Integer_Address :=
@@ -227,15 +183,38 @@ package body Hostkit.Foreign_Allocations is
         System.Storage_Elements.To_Integer (Zone) + Zone_Table'Size / 8;
    begin
       return Protect
-        (System.Storage_Elements.To_Address (First), Size_T (Last - First),
-         (if Writable then PROT_READ + PROT_WRITE else PROT_READ)) = 0;
-   end Set_Writable;
+        (System.Storage_Elements.To_Address (First), Size_T (Last - First), Interfaces.C.int (Protection)) = 0;
+   end Protect_Table;
+
+   --  Run Change on Zone's table, made writable first if it is not, and put
+   --  back as it was after; False, changing nothing, when that cannot be done.
+   generic
+      with procedure Change;
+   function With_Table_Writable (Zone : System.Address) return Boolean;
+
+   function With_Table_Writable (Zone : System.Address) return Boolean is
+      Was   : Interfaces.Unsigned_32;
+      Needs : Boolean;
+   begin
+      if not Protection_At (Zone, Was) then
+         return False;
+      end if;
+      Needs := (Was and PROT_WRITE) = 0;
+      if Needs and then not Protect_Table (Zone, Was or PROT_WRITE) then
+         return False;
+      end if;
+      Change;
+      if Needs and then not Protect_Table (Zone, Was) then
+         null;  --  Left writable: the zone still works, only less guarded.
+      end if;
+      return True;
+   end With_Table_Writable;
 
    package Tables is new System.Address_To_Access_Conversions (Zone_Table);
 
    --  Write into Table the functions Item kept (Wrapping False) or the
    --  wrappers it put in their place, for each function wrapped.
-   procedure Put (Table : in out Zone_Table; Item : Original; Wrapping : Boolean; Version : Interfaces.C.unsigned) is
+   procedure Put (Table : in out Zone_Table; Item : Original; Wrapping : Boolean) is
       Source : constant Zone_Table := (if Wrapping then Item.Mine else Item.Copy);
    begin
       if Item.Mine.Malloc /= null then
@@ -253,46 +232,27 @@ package body Hostkit.Foreign_Allocations is
       if Item.Mine.Memalign /= null then
          Table.Memalign := Source.Memalign;
       end if;
-      if Version >= 15 and then Item.Mine.Malloc_With_Options /= null then
-         Table.Malloc_With_Options := Source.Malloc_With_Options;
-      end if;
-      if Version >= 16 then
-         if Item.Mine.Typed_Malloc /= null then
-            Table.Typed_Malloc := Source.Typed_Malloc;
-         end if;
-         if Item.Mine.Typed_Calloc /= null then
-            Table.Typed_Calloc := Source.Typed_Calloc;
-         end if;
-         if Item.Mine.Typed_Realloc /= null then
-            Table.Typed_Realloc := Source.Typed_Realloc;
-         end if;
-         if Item.Mine.Typed_Memalign /= null then
-            Table.Typed_Memalign := Source.Typed_Memalign;
-         end if;
-         if Item.Mine.Typed_With_Options /= null then
-            Table.Typed_With_Options := Source.Typed_With_Options;
-         end if;
-      end if;
    end Put;
 
    --  Wrap Zone's allocating functions, as far as its version has them: its
    --  own are kept first, then each is replaced that it has.
    procedure Wrap (Zone : System.Address) is
-      Table   : constant Tables.Object_Pointer := Tables.To_Pointer (Zone);
-      Version : Interfaces.C.unsigned;
-      Locked  : Boolean;
-      Kept    : Zone_Table;
-      Mine    : Zone_Table;
+      Table : constant Tables.Object_Pointer := Tables.To_Pointer (Zone);
+      Kept  : Zone_Table;
+      Mine  : Zone_Table;
+
+      procedure Change is
+      begin
+         Originals (Wrapped + 1) := (Zone => Zone, Copy => Kept, Mine => Mine);
+         Wrapped := Wrapped + 1;
+         Put (Table.all, Originals (Wrapped), Wrapping => True);
+      end Change;
+
+      function Changed is new With_Table_Writable (Change);
    begin
-      if Zone = System.Null_Address or else Own (Zone) /= null or else Wrapped = Max_Zones then
-         return;
-      end if;
-      Version := Table.Version;
-      if Version < 5 then
-         return;
-      end if;
-      Locked := Version >= 8;
-      if Locked and then not Set_Writable (Zone, True) then
+      if Zone = System.Null_Address or else Own (Zone) /= null or else Wrapped = Max_Zones
+        or else Table.Version < 5
+      then
          return;
       end if;
 
@@ -302,36 +262,13 @@ package body Hostkit.Foreign_Allocations is
       Kept.Valloc := Table.Valloc;
       Kept.Realloc := Table.Realloc;
       Kept.Memalign := Table.Memalign;
-      Kept.Malloc_With_Options := (if Version >= 15 then Table.Malloc_With_Options else null);
-      if Version >= 16 then
-         Kept.Typed_Malloc := Table.Typed_Malloc;
-         Kept.Typed_Calloc := Table.Typed_Calloc;
-         Kept.Typed_Realloc := Table.Typed_Realloc;
-         Kept.Typed_Memalign := Table.Typed_Memalign;
-         Kept.Typed_With_Options := Table.Typed_With_Options;
-      end if;
-      Mine := (others => <>);
       Mine.Malloc := (if Kept.Malloc /= null then Wrapped_Malloc'Access else null);
       Mine.Calloc := (if Kept.Calloc /= null then Wrapped_Calloc'Access else null);
       Mine.Valloc := (if Kept.Valloc /= null then Wrapped_Valloc'Access else null);
       Mine.Realloc := (if Kept.Realloc /= null and then Kept.Size /= null then Wrapped_Realloc'Access else null);
       Mine.Memalign := (if Kept.Memalign /= null then Wrapped_Memalign'Access else null);
-      Mine.Malloc_With_Options := (if Kept.Malloc_With_Options /= null then Wrapped_Options'Access else null);
-      if Version >= 16 then
-         Mine.Typed_Malloc := (if Kept.Typed_Malloc /= null then Wrapped_Typed_Malloc'Access else null);
-         Mine.Typed_Calloc := (if Kept.Typed_Calloc /= null then Wrapped_Typed_Calloc'Access else null);
-         Mine.Typed_Realloc :=
-           (if Kept.Typed_Realloc /= null and then Kept.Size /= null then Wrapped_Typed_Realloc'Access else null);
-         Mine.Typed_Memalign := (if Kept.Typed_Memalign /= null then Wrapped_Typed_Memalign'Access else null);
-         Mine.Typed_With_Options :=
-           (if Kept.Typed_With_Options /= null then Wrapped_Typed_Options'Access else null);
-      end if;
-      Originals (Wrapped + 1) := (Zone => Zone, Copy => Kept, Mine => Mine);
-      Wrapped := Wrapped + 1;
-      Put (Table.all, Originals (Wrapped), Wrapping => True, Version => Version);
-
-      if Locked and then not Set_Writable (Zone, False) then
-         null;  --  Left writable: the zone still works, only less guarded.
+      if not Changed (Zone) then
+         null;  --  Left as it was: its allocations are not asked.
       end if;
    end Wrap;
 
@@ -340,16 +277,17 @@ package body Hostkit.Foreign_Allocations is
    begin
       for Index in 1 .. Wrapped loop
          declare
-            Zone    : constant System.Address := Originals (Index).Zone;
-            Table   : constant Tables.Object_Pointer := Tables.To_Pointer (Zone);
-            Version : constant Interfaces.C.unsigned := Table.Version;
-            Locked  : constant Boolean := Version >= 8;
+            Zone : constant System.Address := Originals (Index).Zone;
+
+            procedure Change is
+            begin
+               Put (Tables.To_Pointer (Zone).all, Originals (Index), Wrapping);
+            end Change;
+
+            function Changed is new With_Table_Writable (Change);
          begin
-            if not Locked or else Set_Writable (Zone, True) then
-               Put (Table.all, Originals (Index), Wrapping, Version);
-               if Locked and then not Set_Writable (Zone, False) then
-                  null;
-               end if;
+            if not Changed (Zone) then
+               null;  --  Cannot be written now: left as it is.
             end if;
          end;
       end loop;

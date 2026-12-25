@@ -7,9 +7,11 @@ with Interfaces.C;
 --
 --  macOS: every malloc zone registered when Install is first called has its
 --  allocating functions wrapped (malloc, calloc, valloc, realloc growing a
---  block, memalign, and the options and typed variants of later zone
---  versions); frees are left as they are. Zones created later are not
---  wrapped. Other hosts offer no such hook: Install is False there.
+--  block, memalign); frees are left as they are, and so are the options and
+--  typed variants later zone versions added, so what comes through those is
+--  not asked. Zones created later are not wrapped. Around a fork each zone
+--  gets its own functions back, and only the parent is wrapped again.
+--  Other hosts offer no such hook: Install is False there.
 package Hostkit.Foreign_Allocations is
 
    --  Whether Bytes more may be allocated. Called from inside the
