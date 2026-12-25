@@ -24,8 +24,8 @@ recently enough to matter to somebody pinning it; the history before that is in
   wrapped (malloc, calloc, valloc, realloc growth, memalign, and the options
   and typed variants of zone versions 15 and 16); frees are untouched. Around a
   fork the zones get their own functions back, and only the parent is
-  wrapped again. Install checks that malloc comes to the wrappers, and is
-  False when not (Apple silicon); small blocks on Intel are not asked.
+  wrapped again. Install checks that a large malloc comes to the wrappers,
+  and is False when not; small blocks on Intel are not asked.
   `Refusal` says why. False elsewhere.
 - **`Hostkit.Memory_Footprint`: the memory the process holds, as its host
   counts it.** `Current` reads every library's allocations together, C

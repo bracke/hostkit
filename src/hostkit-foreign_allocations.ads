@@ -14,8 +14,8 @@ with Interfaces.C;
 --  wrappers (wrapping the default zone too when those alone are not
 --  reached, as on Intel; small blocks there take a fast path past the zone
 --  tables and are not asked), and when not puts the zones back and is
---  False: Apple silicon's allocator, in CI, does not go through the zone
---  tables. Other hosts offer no such hook: Install is False there too.
+--  False, with Refusal saying so. Other hosts offer no such hook: Install
+--  is False there too.
 package Hostkit.Foreign_Allocations is
 
    --  Whether Bytes more may be allocated. Called from inside the
