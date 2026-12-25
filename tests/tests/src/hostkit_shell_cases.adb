@@ -388,6 +388,15 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  On macOS every allocation C makes asks first, and is refused past what
+   --  the program admits; other hosts offer no such hook.
+   procedure Test_Foreign_Allocations_Ask_First
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
+   procedure Test_Foreign_Allocations_Ask_First
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    --  Every limit this library names is one this host answers about.
    --
    --  The numbers behind the names differ between hosts, and a wrong number is
@@ -754,6 +763,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_The_Footprint_Counts_Memory_C_Takes'Access,
          "the host's footprint counts memory C takes and writes");
+      Register_Routine
+        (T, Test_Foreign_Allocations_Ask_First'Access,
+         "on macOS memory C allocates asks first, and is refused past the bound");
       Register_Routine
         (T, Test_Every_Named_Limit_Is_Answered'Access,
          "every limit this library names is one this host answers about");

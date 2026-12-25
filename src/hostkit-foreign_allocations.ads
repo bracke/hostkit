@@ -1,0 +1,28 @@
+with Interfaces.C;
+
+--  A say over the memory C code allocates: the host's allocator asks the
+--  program before each allocation, and fails it as out of memory when told
+--  no. For a program to keep its C libraries within a bound where the host
+--  will not hold the process to one (Hostkit.Memory_Ceiling).
+--
+--  macOS: every malloc zone registered when Install is first called has its
+--  allocating functions wrapped (malloc, calloc, valloc, realloc growing a
+--  block, memalign, and the options and typed variants of later zone
+--  versions); frees are left as they are. Zones created later are not
+--  wrapped. Other hosts offer no such hook: Install is False there.
+package Hostkit.Foreign_Allocations is
+
+   --  Whether Bytes more may be allocated. Called from inside the
+   --  allocator, on any thread, the program's own included: it must not
+   --  allocate, block or raise.
+   type Admit_Function is access function (Bytes : Interfaces.C.size_t) return Boolean
+     with Convention => C;
+
+   --  Have every allocation ask Admit first from now on; null admits all.
+   --  Called again, it changes the function and wraps nothing twice.
+   --
+   --  @param Admit The function asked, or null.
+   --  @return False where the host offers no hook, or none could be put in.
+   function Install (Admit : Admit_Function) return Boolean;
+
+end Hostkit.Foreign_Allocations;

@@ -17,6 +17,13 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Foreign_Allocations`: a say over the memory C allocates.**
+  `Install` has the host's allocator ask a program's function before each
+  allocation and fail it as out of memory when told no. On macOS every
+  malloc zone registered at the first call has its allocating functions
+  wrapped (malloc, calloc, valloc, realloc growth, memalign, and the options
+  and typed variants of zone versions 15 and 16); frees are untouched. False
+  elsewhere.
 - **`Hostkit.Memory_Footprint`: the memory the process holds, as its host
   counts it.** `Current` reads every library's allocations together, C
   libraries and drivers included: resident memory on Linux
