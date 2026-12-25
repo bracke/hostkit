@@ -21,8 +21,8 @@ recently enough to matter to somebody pinning it; the history before that is in
   `Install` has the host's allocator ask a program's function before each
   allocation and fail it as out of memory when told no. On macOS every
   malloc zone registered at the first call has its allocating functions
-  wrapped (malloc, calloc, valloc, realloc growth, memalign); frees and the
-  options and typed variants of later zone versions are untouched. Around a
+  wrapped (malloc, calloc, valloc, realloc growth, memalign, and the options
+  and typed variants of zone versions 15 and 16); frees are untouched. Around a
   fork the zones get their own functions back, and only the parent is
   wrapped again. Install checks that malloc comes to the wrappers, and is
   False when not (Apple silicon); small blocks on Intel are not asked.

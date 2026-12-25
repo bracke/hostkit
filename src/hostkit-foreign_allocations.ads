@@ -7,9 +7,8 @@ with Interfaces.C;
 --
 --  macOS: every malloc zone registered when Install is first called has its
 --  allocating functions wrapped (malloc, calloc, valloc, realloc growing a
---  block, memalign); frees are left as they are, and so are the options and
---  typed variants later zone versions added, so what comes through those is
---  not asked. Zones created later are not wrapped. Around a fork each zone
+--  block, memalign, and the options and typed variants of zone versions 15
+--  and 16); frees are left as they are. Zones created later are not wrapped. Around a fork each zone
 --  gets its own functions back, and only the parent is wrapped again.
 --  Install then checks that malloc of a large block really comes to the
 --  wrappers (wrapping the default zone too when those alone are not

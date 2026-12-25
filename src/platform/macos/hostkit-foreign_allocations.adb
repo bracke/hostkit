@@ -13,6 +13,8 @@ package body Hostkit.Foreign_Allocations is
    use type System.Storage_Elements.Integer_Address;
 
    subtype Size_T is Interfaces.C.size_t;
+   subtype Type_Id is Interfaces.Unsigned_64;
+   subtype Options is Interfaces.Unsigned_64;
    type Size_Fn is access function (Zone, Ptr : System.Address) return Size_T with Convention => C;
    type Malloc_Fn is access function (Zone : System.Address; Size : Size_T) return System.Address
      with Convention => C;
@@ -22,11 +24,28 @@ package body Hostkit.Foreign_Allocations is
      with Convention => C;
    type Memalign_Fn is access function (Zone : System.Address; Alignment, Size : Size_T) return System.Address
      with Convention => C;
-   --  malloc_zone_t (<malloc/malloc.h>) through memalign, which version 5
-   --  added: the fields every zone since has kept where they are. The later
-   --  ones (an options variant, then typed variants, which CI on Apple
-   --  silicon showed are not safe to write as guessed) are left alone, so
-   --  allocations that come through them are not asked.
+   type Options_Fn is access function
+     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options) return System.Address
+     with Convention => C;
+   type Typed_Malloc_Fn is access function
+     (Zone : System.Address; Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   type Typed_Calloc_Fn is access function
+     (Zone : System.Address; Count, Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   type Typed_Realloc_Fn is access function
+     (Zone, Ptr : System.Address; Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   type Typed_Memalign_Fn is access function
+     (Zone : System.Address; Alignment, Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   type Typed_Options_Fn is access function
+     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options; Id : Type_Id) return System.Address
+     with Convention => C;
+
+   --  malloc_zone_t (<malloc/malloc.h>), through the typed operations of
+   --  version 16; a field's comment names the version that added it. A
+   --  field past what a zone's version has is neither read nor written.
    type Zone_Table is record
       Reserved_1, Reserved_2 : System.Address := System.Null_Address;
       Size                 : Size_Fn := null;
@@ -41,7 +60,17 @@ package body Hostkit.Foreign_Allocations is
       Batch_Free           : System.Address := System.Null_Address;
       Introspect           : System.Address := System.Null_Address;
       Version              : Interfaces.C.unsigned := 0;
-      Memalign             : Memalign_Fn := null;
+      Memalign             : Memalign_Fn := null;  --  5
+      Free_Definite_Size   : System.Address := System.Null_Address;  --  6
+      Pressure_Relief      : System.Address := System.Null_Address;  --  8
+      Claimed_Address      : System.Address := System.Null_Address;  --  10
+      Try_Free_Default     : System.Address := System.Null_Address;  --  13
+      Malloc_With_Options  : Options_Fn := null;  --  15
+      Typed_Malloc         : Typed_Malloc_Fn := null;  --  16
+      Typed_Calloc         : Typed_Calloc_Fn := null;
+      Typed_Realloc        : Typed_Realloc_Fn := null;
+      Typed_Memalign       : Typed_Memalign_Fn := null;
+      Typed_With_Options   : Typed_Options_Fn := null;
    end record with Convention => C;
 
    --  A zone wrapped: its own functions, called once admitted, and the
@@ -132,6 +161,50 @@ package body Hostkit.Foreign_Allocations is
      with Convention => C;
    function Wrapped_Memalign (Zone : System.Address; Alignment, Size : Size_T) return System.Address is
      (if Admitted (Size) then Own (Zone).Memalign (Zone, Alignment, Size) else System.Null_Address);
+
+   function Wrapped_Options
+     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options) return System.Address
+     with Convention => C;
+   function Wrapped_Options
+     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options) return System.Address is
+     (if Admitted (Size) then Own (Zone).Malloc_With_Options (Zone, Alignment, Size, Flags)
+      else System.Null_Address);
+
+   function Wrapped_Typed_Malloc (Zone : System.Address; Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   function Wrapped_Typed_Malloc (Zone : System.Address; Size : Size_T; Id : Type_Id) return System.Address is
+     (if Admitted (Size) then Own (Zone).Typed_Malloc (Zone, Size, Id) else System.Null_Address);
+
+   function Wrapped_Typed_Calloc
+     (Zone : System.Address; Count, Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   function Wrapped_Typed_Calloc
+     (Zone : System.Address; Count, Size : Size_T; Id : Type_Id) return System.Address is
+     (if Admitted (Product (Count, Size)) then Own (Zone).Typed_Calloc (Zone, Count, Size, Id)
+      else System.Null_Address);
+
+   function Wrapped_Typed_Realloc
+     (Zone, Ptr : System.Address; Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   function Wrapped_Typed_Realloc
+     (Zone, Ptr : System.Address; Size : Size_T; Id : Type_Id) return System.Address is
+     (if Growth (Zone, Ptr, Size) = 0 or else Admitted (Growth (Zone, Ptr, Size))
+      then Own (Zone).Typed_Realloc (Zone, Ptr, Size, Id) else System.Null_Address);
+
+   function Wrapped_Typed_Memalign
+     (Zone : System.Address; Alignment, Size : Size_T; Id : Type_Id) return System.Address
+     with Convention => C;
+   function Wrapped_Typed_Memalign
+     (Zone : System.Address; Alignment, Size : Size_T; Id : Type_Id) return System.Address is
+     (if Admitted (Size) then Own (Zone).Typed_Memalign (Zone, Alignment, Size, Id) else System.Null_Address);
+
+   function Wrapped_Typed_Options
+     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options; Id : Type_Id) return System.Address
+     with Convention => C;
+   function Wrapped_Typed_Options
+     (Zone : System.Address; Alignment, Size : Size_T; Flags : Options; Id : Type_Id) return System.Address is
+     (if Admitted (Size) then Own (Zone).Typed_With_Options (Zone, Alignment, Size, Flags, Id)
+      else System.Null_Address);
 
    type Address_List is array (Natural range <>) of System.Address with Convention => C;
 
@@ -245,6 +318,24 @@ package body Hostkit.Foreign_Allocations is
       if Item.Mine.Memalign /= null then
          Table.Memalign := Source.Memalign;
       end if;
+      if Item.Mine.Malloc_With_Options /= null then
+         Table.Malloc_With_Options := Source.Malloc_With_Options;
+      end if;
+      if Item.Mine.Typed_Malloc /= null then
+         Table.Typed_Malloc := Source.Typed_Malloc;
+      end if;
+      if Item.Mine.Typed_Calloc /= null then
+         Table.Typed_Calloc := Source.Typed_Calloc;
+      end if;
+      if Item.Mine.Typed_Realloc /= null then
+         Table.Typed_Realloc := Source.Typed_Realloc;
+      end if;
+      if Item.Mine.Typed_Memalign /= null then
+         Table.Typed_Memalign := Source.Typed_Memalign;
+      end if;
+      if Item.Mine.Typed_With_Options /= null then
+         Table.Typed_With_Options := Source.Typed_With_Options;
+      end if;
    end Put;
 
    --  Wrap Zone's allocating functions, as far as its version has them: its
@@ -280,6 +371,24 @@ package body Hostkit.Foreign_Allocations is
       Mine.Valloc := (if Kept.Valloc /= null then Wrapped_Valloc'Access else null);
       Mine.Realloc := (if Kept.Realloc /= null and then Kept.Size /= null then Wrapped_Realloc'Access else null);
       Mine.Memalign := (if Kept.Memalign /= null then Wrapped_Memalign'Access else null);
+      if Table.Version >= 15 then
+         Kept.Malloc_With_Options := Table.Malloc_With_Options;
+         Mine.Malloc_With_Options := (if Kept.Malloc_With_Options /= null then Wrapped_Options'Access else null);
+      end if;
+      if Table.Version >= 16 then
+         Kept.Typed_Malloc := Table.Typed_Malloc;
+         Kept.Typed_Calloc := Table.Typed_Calloc;
+         Kept.Typed_Realloc := Table.Typed_Realloc;
+         Kept.Typed_Memalign := Table.Typed_Memalign;
+         Kept.Typed_With_Options := Table.Typed_With_Options;
+         Mine.Typed_Malloc := (if Kept.Typed_Malloc /= null then Wrapped_Typed_Malloc'Access else null);
+         Mine.Typed_Calloc := (if Kept.Typed_Calloc /= null then Wrapped_Typed_Calloc'Access else null);
+         Mine.Typed_Realloc :=
+           (if Kept.Typed_Realloc /= null and then Kept.Size /= null then Wrapped_Typed_Realloc'Access else null);
+         Mine.Typed_Memalign := (if Kept.Typed_Memalign /= null then Wrapped_Typed_Memalign'Access else null);
+         Mine.Typed_With_Options :=
+           (if Kept.Typed_With_Options /= null then Wrapped_Typed_Options'Access else null);
+      end if;
       declare
          --  When it cannot be written, it is left as it was and its
          --  allocations are not asked.
