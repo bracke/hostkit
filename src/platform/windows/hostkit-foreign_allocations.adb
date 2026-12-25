@@ -9,4 +9,8 @@ package body Hostkit.Foreign_Allocations is
 
    function Refusal return String is ("this host offers no hook into its C allocator");
 
+   --  Nothing is asked here.
+   procedure Begin_Unasked is null;
+   procedure End_Unasked is null;
+
 end Hostkit.Foreign_Allocations;

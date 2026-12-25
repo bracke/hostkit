@@ -36,4 +36,13 @@ package Hostkit.Foreign_Allocations is
    --  True or none was called.
    function Refusal return String;
 
+   --  What this thread allocates from Begin_Unasked to End_Unasked is not
+   --  asked: for a program's own allocations, which it checks before they
+   --  reach the allocator. Kept per thread without the language's
+   --  thread-local storage, whose first use on a thread allocates on macOS,
+   --  so an Admit_Function that used it would come back into itself.
+   --  Nothing to do where Install offers no hook.
+   procedure Begin_Unasked;
+   procedure End_Unasked;
+
 end Hostkit.Foreign_Allocations;

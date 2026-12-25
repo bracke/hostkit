@@ -2,6 +2,8 @@ with Ada.Command_Line;
 with Ada.Text_IO;
 with Ada.Strings.Unbounded;
 
+with GNAT.OS_Lib;
+
 with Interfaces.C;
 with System;
 
@@ -23,7 +25,9 @@ procedure Foreign is
    --  start with the zones wrapped, 8 when it did not exit 0; 9 when, with no
    --  function installed again, a large malloc was refused; 11 when a child
    --  would not start on a pseudo-terminal in its own session, 12 when that
-   --  one did not exit 0. Elsewhere 20 when Install claimed a hook, 21
+   --  one did not exit 0; 13 when a large malloc between Begin_Unasked and
+   --  End_Unasked was refused, 14 when one after End_Unasked was given; 15
+   --  when a new thread's allocations did not finish. Elsewhere 20 when Install claimed a hook, 21
    --  when it refused without saying why. 0 when all held.
 
    use type System.Address;
@@ -121,6 +125,59 @@ procedure Foreign is
          return 6;
       end if;
       C_Free (Grown);
+
+      Stage ("unasked");
+      Hostkit.Foreign_Allocations.Begin_Unasked;
+      Block := C_Malloc (200 * MiB);
+      Hostkit.Foreign_Allocations.End_Unasked;
+      if Block = System.Null_Address then
+         return 13;
+      end if;
+      C_Free (Block);
+      Block := C_Malloc (200 * MiB);
+      if Block /= System.Null_Address then
+         return 14;
+      end if;
+
+      --  A thread started with the zones wrapped: its first allocations,
+      --  thread-local storage's among them, go through the wrappers.
+      Stage ("a new thread");
+      declare
+         task Worker is
+            entry Done (Ok : out Boolean);
+         end Worker;
+         task body Worker is
+            Small : System.Address;
+            Fine  : Boolean := True;
+         begin
+            for Round in 1 .. 1_000 loop
+               Small := C_Malloc (64);
+               Fine := Fine and then Small /= System.Null_Address;
+               C_Free (Small);
+            end loop;
+            Hostkit.Foreign_Allocations.Begin_Unasked;
+            Small := C_Malloc (200 * MiB);
+            Hostkit.Foreign_Allocations.End_Unasked;
+            Fine := Fine and then Small /= System.Null_Address;
+            C_Free (Small);
+            accept Done (Ok : out Boolean) do
+               Ok := Fine;
+            end Done;
+         end Worker;
+         Ok : Boolean := False;
+      begin
+         select
+            Worker.Done (Ok);
+         or
+            delay 20.0;
+            Stage ("the thread did not finish");
+            --  Out at once: leaving the block would wait for the thread.
+            GNAT.OS_Lib.OS_Exit (15);
+         end select;
+         if not Ok then
+            return 15;
+         end if;
+      end;
 
       Stage ("plain child");
       Code := Run_Child (Plain, 7, 8);

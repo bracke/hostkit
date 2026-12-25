@@ -109,12 +109,46 @@ package body Hostkit.Foreign_Allocations is
    --  tables (Apple silicon CI: malloc never came to them) is no hook.
    Probing, Reached : Boolean := False with Atomic;
 
+   --  The thread's mark for Begin_Unasked, in a pthread key: read and set
+   --  without allocating, unlike thread-local storage, whose first use on a
+   --  thread asks malloc for it.
+   subtype Key_Type is Interfaces.C.unsigned_long;
+   Key      : aliased Key_Type := 0;
+   Key_Made : Boolean := False with Atomic;
+
+   function Key_Create (Made : access Key_Type; Destructor : System.Address) return Interfaces.C.int
+     with Import, Convention => C, External_Name => "pthread_key_create";
+   function Get_Specific (K : Key_Type) return System.Address
+     with Import, Convention => C, External_Name => "pthread_getspecific";
+   function Set_Specific (K : Key_Type; Value : System.Address) return Interfaces.C.int
+     with Import, Convention => C, External_Name => "pthread_setspecific";
+
+   --  Any address that is not null marks the thread.
+   Marked : aliased constant Interfaces.C.int := 1;
+
+   procedure Begin_Unasked is
+   begin
+      if Key_Made and then Set_Specific (Key, Marked'Address) /= 0 then
+         null;  --  Unmarked: its allocations are asked as C's are.
+      end if;
+   end Begin_Unasked;
+
+   procedure End_Unasked is
+   begin
+      if Key_Made and then Set_Specific (Key, System.Null_Address) /= 0 then
+         null;
+      end if;
+   end End_Unasked;
+
    --  Whether Bytes may be given; on no, errno says why.
    function Admitted (Bytes : Size_T) return Boolean is
       Ask : constant Admit_Function := Gate;
    begin
       if Probing then
          Reached := True;
+         return True;
+      end if;
+      if Key_Made and then Get_Specific (Key) /= System.Null_Address then
          return True;
       end if;
       if Ask = null or else Ask (Bytes) then
@@ -489,6 +523,10 @@ package body Hostkit.Foreign_Allocations is
    begin
       Gate := Admit;
       Last_Refusal := None;
+      --  Made before any zone is wrapped, so a wrapper never waits on it.
+      if not Key_Made then
+         Key_Made := Key_Create (Key'Access, System.Null_Address) = 0;
+      end if;
       if not Handlers_Set then
          Handlers_Set := At_Fork (Before_Fork'Access, After_Fork_Parent'Access, After_Fork_Child'Access) = 0;
          if not Handlers_Set then
