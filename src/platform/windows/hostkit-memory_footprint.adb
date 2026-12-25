@@ -6,10 +6,10 @@ package body Hostkit.Memory_Footprint is
    use type Interfaces.C.int;
 
    --  PROCESS_MEMORY_COUNTERS_EX as words of eight bytes: cb and
-   --  PageFaultCount share the first, nine SIZE_T follow, then PrivateUsage.
-   type Counters is array (0 .. 10) of Interfaces.Unsigned_64 with Convention => C;
-   Private_Word : constant := 10;
-   Counters_Size : constant := 88;
+   --  PageFaultCount share the first, eight SIZE_T follow, then PrivateUsage.
+   type Counters is array (0 .. 9) of Interfaces.Unsigned_64 with Convention => C;
+   Private_Word : constant := 9;
+   Counters_Size : constant := 80;
 
    function Current_Process return System.Address
      with Import, Convention => C, External_Name => "GetCurrentProcess";
