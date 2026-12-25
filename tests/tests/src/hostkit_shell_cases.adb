@@ -388,6 +388,15 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  The appearance the user prefers is read on every host, a dark GTK
+   --  theme on Linux included.
+   procedure Test_The_Appearance_Is_Read
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
+   procedure Test_The_Appearance_Is_Read
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    --  On macOS every allocation C makes asks first, and is refused past what
    --  the program admits; other hosts offer no such hook.
    procedure Test_Foreign_Allocations_Ask_First
@@ -763,6 +772,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_The_Footprint_Counts_Memory_C_Takes'Access,
          "the host's footprint counts memory C takes and writes");
+      Register_Routine
+        (T, Test_The_Appearance_Is_Read'Access,
+         "the appearance the user prefers is read, and a dark GTK theme is dark");
       Register_Routine
         (T, Test_Foreign_Allocations_Ask_First'Access,
          "on macOS memory C allocates asks first, and is refused past the bound");

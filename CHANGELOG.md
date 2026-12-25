@@ -27,6 +27,10 @@ recently enough to matter to somebody pinning it; the history before that is in
   wrapped again. Install checks that a large malloc comes to the wrappers,
   and is False when not; small blocks on Intel are not asked.
   `Refusal` says why. False elsewhere.
+- **`Hostkit.Appearance`: the light or dark appearance the user chose.**
+  `Preferred` reads GTK_THEME's dark variant, else gsettings' freedesktop
+  `color-scheme` on Linux, `AppleInterfaceStyle` on macOS and
+  `AppsUseLightTheme` on Windows; Unknown where the host cannot tell.
 - **`Hostkit.Memory_Footprint`: the memory the process holds, as its host
   counts it.** `Current` reads every library's allocations together, C
   libraries and drivers included: resident memory on Linux
