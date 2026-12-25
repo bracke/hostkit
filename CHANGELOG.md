@@ -23,9 +23,9 @@ recently enough to matter to somebody pinning it; the history before that is in
   the soft data-size limit, which counts every private writable mapping since
   4.7. Windows puts the process in a job object with a process-memory limit,
   nested in any job it is already in, and lets the programs it starts break
-  away silently. macOS answers False: it keeps a lowered data-size limit but
-  counts nothing malloc maps against it, which the test's companion shows by
-  allocating past one.
+  away silently. macOS answers False: it will not lower the data-size limit
+  (setrlimit refuses it on Intel and Apple silicon), which the test's
+  companion shows.
 - **`Hostkit.Allocations.Usable_Size`: what malloc really gave a block**
   (malloc_usable_size, malloc_size, _msize), for a program that counts its own
   allocations and must take back on free what it added.

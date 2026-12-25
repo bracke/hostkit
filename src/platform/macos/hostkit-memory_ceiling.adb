@@ -1,9 +1,8 @@
 package body Hostkit.Memory_Ceiling is
 
-   --  macOS accepts a data-size limit and keeps it, but XNU checks it nowhere
-   --  malloc gets memory from: large blocks come from mach_vm_allocate and the
-   --  zones grow the same way, and neither is counted. Lowering it would look
-   --  like a ceiling and refuse nothing, so this refuses instead.
+   --  macOS has no job objects, and it will not lower the data-size limit:
+   --  setrlimit refuses it, on Intel and Apple silicon alike, which the ceiling
+   --  companion in the tests shows. With nothing to set, this refuses.
 
    function Lower (Bytes : Amount) return Boolean is
       pragma Unreferenced (Bytes);

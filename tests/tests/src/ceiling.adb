@@ -13,9 +13,11 @@ procedure Ceiling is
    --  Exits 0 when a 64 MiB block was given and a 512 MiB one refused, 1 when
    --  the large one was given too, 2 when even the small one was refused, 4
    --  when the ceiling reads back higher than it was lowered to, 5 when a
-   --  second, higher Lower moved it up or refused, and 3 when Lower refused. A host where Lower refuses is then checked for what the
-   --  refusal claims: 10 when a lowered data-size limit lets the 512 MiB block
-   --  through all the same, 11 when it does not, 12 when there is no such limit.
+   --  second, higher Lower moved it up or refused, and 3 when Lower refused
+   --  on Linux or Windows. Elsewhere a refusal is checked for what it claims,
+   --  that a lowered data-size limit would bound nothing: 10 when the host
+   --  keeps one and lets the 512 MiB block through all the same, 11 when it
+   --  refuses the block, and 12 when the host will not lower the limit.
 
    use type Hostkit.Host.Kind;
    use type Hostkit.Memory_Ceiling.Amount;

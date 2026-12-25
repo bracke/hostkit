@@ -361,8 +361,9 @@ package body Hostkit_Shell_Cases is
    --
    --  Run in a companion process, since a lowered ceiling stays lowered. On
    --  Linux and Windows the ceiling is lowered and a block past it refused; on
-   --  macOS Lower refuses, and the companion then shows why: a lowered
-   --  data-size limit there lets the same block through.
+   --  macOS Lower refuses, and the companion then shows why: the host will
+   --  not lower the data-size limit (or, if it ever does, lets the same block
+   --  through).
    procedure Test_A_Memory_Ceiling_Refuses_What_Is_Past_It
      (T : in out AUnit.Test_Cases.Test_Case'Class);
 

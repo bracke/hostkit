@@ -7,9 +7,9 @@ with Interfaces;
 --  which is where malloc puts large blocks. The other hosts answer differently,
 --  and that difference is why this is its own package. Windows has no
 --  per-process limits but has job objects, and a job's process-memory limit
---  is the same ceiling counted as committed memory. macOS takes a data-size
---  limit and keeps it, but nothing it maps for malloc is counted against it,
---  so a lowered limit there refuses nothing -- and this says so.
+--  is the same ceiling counted as committed memory. macOS has neither: it
+--  will not lower the data-size limit (setrlimit refused it on Intel and
+--  Apple silicon alike), so there is no ceiling to set -- and this says so.
 --
 --  What the ceiling counts is everything the process allocates, whichever
 --  library or driver asked: a program that counts its own allocations still
@@ -33,7 +33,7 @@ package Hostkit.Memory_Ceiling is
    --  object with a process-memory limit, nested inside any job the process is
    --  already in; processes this one starts break away from it silently, so a
    --  browser opened for a link does not get this program's ceiling. macOS
-   --  and any other host: False, since nothing there would enforce it.
+   --  and any other host: False, since there is nothing there to set.
    --
    --  Not task-safe: call it once, before starting tasks.
    --

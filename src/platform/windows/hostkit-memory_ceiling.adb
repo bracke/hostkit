@@ -4,7 +4,6 @@ with System;
 package body Hostkit.Memory_Ceiling is
 
    use type Interfaces.C.int;
-   use type Interfaces.C.size_t;
    use type Interfaces.Unsigned_32;
    use type Interfaces.Unsigned_64;
    use type System.Address;
@@ -22,6 +21,8 @@ package body Hostkit.Memory_Ceiling is
    --  the handle is what lets a later Lower move the same limit down.
 
    subtype DWORD is Interfaces.Unsigned_32;
+   --  64 bits wide, as Amount is: the pinned compiler builds only 64-bit
+   --  Windows programs, so a byte count always fits.
    subtype SIZE_T is Interfaces.C.size_t;
 
    --  JOBOBJECT_BASIC_LIMIT_INFORMATION. ULONG_PTR is SIZE_T's width.
@@ -128,8 +129,6 @@ package body Hostkit.Memory_Ceiling is
          return False;
       elsif Current <= Bytes then
          return True;
-      elsif Bytes > Amount (SIZE_T'Last) then
-         return False;
       end if;
 
       if Job = System.Null_Address then
