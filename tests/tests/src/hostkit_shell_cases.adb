@@ -23,6 +23,8 @@ with Hostkit.Microphone;
 with Hostkit.Pty;
 with Hostkit.Shell_Icons;
 with Hostkit.Host;
+with Hostkit.Image_Clipboard;
+with Hostkit.Speech;
 with Hostkit.Process;
 with Hostkit.Signals;
 with Hostkit.Spawn;
@@ -147,6 +149,10 @@ package body Hostkit_Shell_Cases is
    is separate;
 
    procedure Test_A_File_Held_Open_For_Reading_Can_Be_Replaced
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
+   procedure Test_Speech_And_The_Image_Clipboard_Are_Windows_Only
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
@@ -701,6 +707,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_A_File_Held_Open_For_Reading_Can_Be_Replaced'Access,
          "descriptors : a file held open for reading can be replaced by an atomic write");
+      Register_Routine
+        (T, Test_Speech_And_The_Image_Clipboard_Are_Windows_Only'Access,
+         "speech, image clipboard : Windows takes them in process, other hosts refuse");
       Register_Routine
         (T, Test_A_Childs_Output_Arrives_Down_A_Pipe'Access,
          "spawn : a child's output arrives down a pipe the parent made");

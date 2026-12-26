@@ -17,6 +17,14 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Speech` and `Hostkit.Image_Clipboard`: speech and pictures on the clipboard,
+  in process, on Windows.** Windows has no program that speaks a text or puts a picture on
+  the clipboard without a shell, so `Speech.Speak` hands the text to SAPI's SpVoice (always
+  as plain text, never SAPI markup) and `Image_Clipboard.Put` sets CF_DIB and the
+  registered "PNG" format through user32. Linux and macOS speak and copy through programs
+  a caller starts, and their in-process services are not bound: both refuse there. The
+  Windows bodies have been compiled for checking only; only Linux has run the test.
+
 - **`Hostkit.Foreign_Allocations`: a say over the memory C allocates.**
   `Install` has the host's allocator ask a program's function before each
   allocation and fail it as out of memory when told no. On macOS every
