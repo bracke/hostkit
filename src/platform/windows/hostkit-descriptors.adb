@@ -527,6 +527,11 @@ package body Hostkit.Descriptors is
       Disposition : C_DWord;
       Handle      : System.Address;
       Attributes  : aliased Security_Attributes;
+      --  POSIX lets a file be renamed over or removed while a reader holds it, and an atomic
+      --  write ends with exactly that rename. Windows allows it only to the holders of a
+      --  handle opened with FILE_SHARE_DELETE, so read opens share delete as well; without
+      --  it, replacing a file some reader had open failed with a sharing violation.
+      Share       : C_DWord := File_Share_Read + File_Share_Write;
    begin
       Item := Invalid;
       Attributes.Length := C_DWord (Security_Attributes'Size / 8);
@@ -536,6 +541,7 @@ package body Hostkit.Descriptors is
          when Open_Read | Open_Read_For_Following =>
             Access_Mode := Generic_Read;
             Disposition := Open_Existing;
+            Share := Share + File_Share_Delete;
          when Open_Read_Non_Blocking =>
             --  Synchronous Windows handles cannot provide the contract this
             --  mode promises.  Refuse it rather than silently returning a
@@ -560,7 +566,7 @@ package body Hostkit.Descriptors is
       end case;
 
       Handle := Create_File
-        (Wide_Path'Address, Access_Mode, File_Share_Read + File_Share_Write,
+        (Wide_Path'Address, Access_Mode, Share,
          Attributes'Address, Disposition, File_Attribute_Normal,
          System.Null_Address);
 

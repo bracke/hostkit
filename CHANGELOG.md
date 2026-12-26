@@ -70,6 +70,13 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Fixed
 
+- **Windows: a file held open for reading can be replaced.** `Descriptors.Open_File`
+  opened read handles without `FILE_SHARE_DELETE`, so an atomic write that ends with
+  `Fs.Replace_File` over a file some reader held failed with a sharing violation, as
+  POSIX hosts never do. Read opens now share delete as well. The new test replaces a
+  held file on every host; it has run on Linux only, and the Windows body has been
+  compiled for checking only.
+
 - **Windows permission bits no longer ask the domain controller.**
   `File_Permission_Bits` (and so `File_Mode_And_Ownership`) read the owner,
   group and Everyone triplets from the ACL alone. They asked

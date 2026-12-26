@@ -48,6 +48,8 @@ private package Hostkit.Win32 is
    File_Share_Read  : constant DWORD := 16#0000_0001#;
    --  FILE_SHARE_WRITE.
    File_Share_Write : constant DWORD := 16#0000_0002#;
+   --  FILE_SHARE_DELETE: others may rename or delete the file while it is open.
+   File_Share_Delete : constant DWORD := 16#0000_0004#;
 
    --  Creation dispositions.
 

@@ -146,6 +146,10 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   procedure Test_A_File_Held_Open_For_Reading_Can_Be_Replaced
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    -----------------------------------------------------------------------
    --  Spawning
    -----------------------------------------------------------------------
@@ -694,6 +698,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_A_File_Round_Trips_Through_A_Descriptor'Access,
          "descriptors : a file round-trips, and an absent one is refused");
+      Register_Routine
+        (T, Test_A_File_Held_Open_For_Reading_Can_Be_Replaced'Access,
+         "descriptors : a file held open for reading can be replaced by an atomic write");
       Register_Routine
         (T, Test_A_Childs_Output_Arrives_Down_A_Pipe'Access,
          "spawn : a child's output arrives down a pipe the parent made");
