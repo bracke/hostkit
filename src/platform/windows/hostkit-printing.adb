@@ -75,14 +75,24 @@ package body Hostkit.Printing is
    Info_4_Bytes : constant := 2 * Standard'Address_Size / 8 + 8;
    Dm_Out_Buffer : constant C_DWord := 2;
    Dm_In_Buffer : constant C_DWord := 8;
-   --  DEVMODEW: dmFields at byte 72, dmCopies at 86, dmDuplex at 94.
+   --  DEVMODEW: dmFields at byte 72, dmOrientation at 76, dmPaperSize at 78, dmCopies at 86,
+   --  dmDuplex at 94.
    Fields_At : constant := 72;
+   Orientation_At : constant := 76;
+   Paper_At : constant := 78;
    Copies_At : constant := 86;
    Duplex_At : constant := 94;
    Dm_Copies : constant Interfaces.Unsigned_32 := 16#0000_0100#;
    Dm_Duplex : constant Interfaces.Unsigned_32 := 16#0000_1000#;
+   Dm_Orientation : constant Interfaces.Unsigned_32 := 16#0000_0001#;
+   Dm_Paper_Size : constant Interfaces.Unsigned_32 := 16#0000_0002#;
    Dmdup_Simplex : constant := 1;
    Dmdup_Vertical : constant := 2;
+   Dmdup_Horizontal : constant := 3;
+   --  DMORIENT_PORTRAIT and DMORIENT_LANDSCAPE.
+   Orientation_Code : constant array (Portrait .. Landscape) of Natural := [1, 2];
+   --  DMPAPER_A4, DMPAPER_LETTER, DMPAPER_LEGAL, DMPAPER_A3 and DMPAPER_A5.
+   Paper_Code : constant array (A4 .. A5) of Natural := [9, 1, 5, 8, 11];
    Horzres : constant := 8;
    Vertres : constant := 10;
    Logpixelsx : constant := 88;
@@ -167,9 +177,8 @@ package body Hostkit.Printing is
         Ada.Streams.Stream_Element (Value / 256 mod 256);
    end Put_Half;
 
-   function Start
-     (Printer, Title : String; Copies : Positive; Two_Sided : Boolean; Item : out Job) return Boolean
-   is
+   function Start (Printer, Title : String; Settings : Job_Settings; Item : out Job) return Boolean is
+      Copies : constant Positive := Settings.Copies;
       Name : aliased Wide_Text := Terminated (Printer);
       Driver : aliased Wide_Text := Terminated ("WINSPOOL");
       Doc_Name : aliased Wide_Text := Terminated (Title);
@@ -207,9 +216,18 @@ package body Hostkit.Printing is
                      Put_Half (Mode, Copies_At, Copies);
                   end if;
                   if (Fields and Dm_Duplex) /= 0 then
-                     Put_Half (Mode, Duplex_At, (if Two_Sided then Dmdup_Vertical else Dmdup_Simplex));
+                     Put_Half (Mode, Duplex_At, (case Settings.Sides is
+                                                    when One_Sided => Dmdup_Simplex,
+                                                    when Long_Edge => Dmdup_Vertical,
+                                                    when Short_Edge => Dmdup_Horizontal));
                   end if;
-                  --  The driver checks the changed copies and duplex against what it can do.
+                  if (Fields and Dm_Orientation) /= 0 and then Settings.Orientation /= Printer_Orientation then
+                     Put_Half (Mode, Orientation_At, Orientation_Code (Settings.Orientation));
+                  end if;
+                  if (Fields and Dm_Paper_Size) /= 0 and then Settings.Paper /= Printer_Paper then
+                     Put_Half (Mode, Paper_At, Paper_Code (Settings.Paper));
+                  end if;
+                  --  The driver checks the changed settings against what it can do.
                   if Document_Properties (System.Null_Address, Handle, Name'Address, Mode'Address, Mode'Address,
                                           Dm_In_Buffer + Dm_Out_Buffer) >= 0
                   then
@@ -229,6 +247,11 @@ package body Hostkit.Printing is
       end if;
       return True;
    end Start;
+
+   function Start
+     (Printer, Title : String; Copies : Positive; Two_Sided : Boolean; Item : out Job) return Boolean
+   is (Start (Printer, Title, (Copies => Copies, Sides => (if Two_Sided then Long_Edge else One_Sided), others => <>),
+              Item));
 
    procedure Measure (Item : Job; Width, Height, Dots_X, Dots_Y : out Natural) is
       function Cap (Index : Interfaces.C.int) return Natural is

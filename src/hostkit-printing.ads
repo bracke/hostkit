@@ -36,6 +36,40 @@ package Hostkit.Printing is
    --  @return True while pages can be added.
    function Is_Open (Item : Job) return Boolean;
 
+   --  The paper a job asks for; Printer_Paper keeps the printer's own.
+   type Paper_Size is (Printer_Paper, A4, Letter, Legal, A3, A5);
+   --  How a job's pages lie on the paper; Printer_Orientation keeps the printer's own.
+   type Paper_Orientation is (Printer_Orientation, Portrait, Landscape);
+   --  Which sides of the paper a job prints on, and which edge a two-sided job turns on.
+   type Paper_Sides is (One_Sided, Long_Edge, Short_Edge);
+
+   --  What a job asks the printer for. The driver may refuse a setting it cannot do and keep
+   --  its own; the job still starts.
+   --  @field Copies How many copies the printer makes, 1 .. 999.
+   --  @field Sides One or both sides, and the edge to turn on.
+   --  @field Paper The paper.
+   --  @field Orientation Portrait or landscape.
+   type Job_Settings is record
+      Copies      : Positive := 1;
+      Sides       : Paper_Sides := One_Sided;
+      Paper       : Paper_Size := Printer_Paper;
+      Orientation : Paper_Orientation := Printer_Orientation;
+   end record;
+
+   --  Start a job with settings.
+   --
+   --  Windows: OpenPrinterW and DocumentPropertiesW give the printer's own settings, with the
+   --  copies, duplex mode, paper size and orientation set where the driver offers them;
+   --  CreateDCW on the WINSPOOL driver with those settings, then StartDocW with the title.
+   --  Linux, macOS and unsupported hosts: False.
+   --
+   --  @param Printer The printer's name, UTF-8, as Printers gives it.
+   --  @param Title The job's name in the printer's queue, UTF-8.
+   --  @param Settings What the job asks for.
+   --  @param Item The job, open only when this returns True.
+   --  @return True when the spooler took the job.
+   function Start (Printer, Title : String; Settings : Job_Settings; Item : out Job) return Boolean;
+
    --  Start a job.
    --
    --  Windows: OpenPrinterW and DocumentPropertiesW give the printer's own settings, with the

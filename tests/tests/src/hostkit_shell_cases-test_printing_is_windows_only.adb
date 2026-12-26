@@ -10,6 +10,11 @@ begin
    --  No printer is named by an empty name, on any host, and nothing is printed without a job.
    Assert (not Hostkit.Printing.Start ("", "test", 1, False, Item), "a job started without a printer");
    Assert (not Hostkit.Printing.Is_Open (Item), "a refused job is open");
+   Assert (not Hostkit.Printing.Start ("", "test", (Copies => 2, Sides => Hostkit.Printing.Short_Edge,
+                                                    Paper => Hostkit.Printing.A5,
+                                                    Orientation => Hostkit.Printing.Landscape), Item),
+           "a job with settings started without a printer");
+   Assert (not Hostkit.Printing.Is_Open (Item), "a refused job with settings is open");
    Hostkit.Printing.Measure (Item, Width, Height, Dots_X, Dots_Y);
    Assert (Width = 0 and then Height = 0, "a job that is not open has a page");
    Assert (not Hostkit.Printing.Put_Page (Item, 1, 1, Pixels), "a page printed without a job");

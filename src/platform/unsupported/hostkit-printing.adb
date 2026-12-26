@@ -9,6 +9,13 @@ package body Hostkit.Printing is
 
    function Is_Open (Item : Job) return Boolean is (Item.Context /= System.Null_Address);
 
+   function Start (Printer, Title : String; Settings : Job_Settings; Item : out Job) return Boolean is
+      pragma Unreferenced (Printer, Title, Settings);
+   begin
+      Item.Context := System.Null_Address;
+      return False;
+   end Start;
+
    function Start
      (Printer, Title : String; Copies : Positive; Two_Sided : Boolean; Item : out Job) return Boolean
    is
