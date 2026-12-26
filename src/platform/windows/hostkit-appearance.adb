@@ -15,6 +15,19 @@ package body Hostkit.Appearance is
       return Interfaces.C.long
      with Import, Convention => Stdcall, External_Name => "RegGetValueW";
 
+   function System_Parameters_Info
+     (Action, Param : Interfaces.C.unsigned; Value : System.Address; Win_Ini : Interfaces.C.unsigned)
+      return Interfaces.C.int
+     with Import, Convention => Stdcall, External_Name => "SystemParametersInfoW";
+
+   function Reduced_Motion return Boolean is
+      use type Interfaces.C.int;
+      SPI_GETCLIENTAREAANIMATION : constant := 16#1042#;
+      Enabled : aliased Interfaces.C.int := 1;
+   begin
+      return System_Parameters_Info (SPI_GETCLIENTAREAANIMATION, 0, Enabled'Address, 0) /= 0 and then Enabled = 0;
+   end Reduced_Motion;
+
    function Preferred return Scheme is
       Subkey : constant Wide_String :=
         "Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" & Wide_Character'Val (0);

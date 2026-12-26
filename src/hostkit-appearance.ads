@@ -18,4 +18,16 @@ package Hostkit.Appearance is
    --  @return The scheme the user prefers.
    function Preferred return Scheme;
 
+   --  Whether the user asked for less motion on screen, so that an
+   --  application leaves out animations that only decorate.
+   --
+   --  Linux: org.gnome.desktop.interface enable-animations set to false
+   --  (gsettings, at most two seconds). macOS: the Reduce motion setting
+   --  (com.apple.universalaccess reduceMotion). Windows: client area
+   --  animations turned off (SPI_GETCLIENTAREAANIMATION). False elsewhere
+   --  and when the host cannot tell.
+   --
+   --  @return True when the user prefers reduced motion.
+   function Reduced_Motion return Boolean;
+
 end Hostkit.Appearance;

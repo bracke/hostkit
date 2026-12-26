@@ -14,28 +14,26 @@ package body Hostkit.Appearance is
       elsif Line = "'default'" then No_Preference
       else Unknown);
 
-   function Preferred return Scheme is
-      Theme   : constant String :=
-        (if Ada.Environment_Variables.Exists ("GTK_THEME") then Ada.Environment_Variables.Value ("GTK_THEME") else "");
+   --  The first line gsettings prints for a key of
+   --  org.gnome.desktop.interface, or "" without gsettings or an answer.
+   function Interface_Key (Key : String) return String is
       Program : constant String := Hostkit.Process.Locate ("gsettings");
    begin
-      if Theme'Length > 5 and then Theme (Theme'Last - 4 .. Theme'Last) = ":dark" then
-         return Dark;
-      elsif Program = "" then
-         return Unknown;
+      if Program = "" then
+         return "";
       end if;
       declare
          Folder : constant String := Hostkit.Fs.Create_Temporary_Directory ("hostkit-appearance");
-         Output : constant String := Folder & "/scheme";
+         Output : constant String := Folder & "/value";
          Words  : String_Vectors.Vector;
-         Result : Scheme := Unknown;
+         Result : Ada.Strings.Unbounded.Unbounded_String;
       begin
          if Folder = "" then
-            return Unknown;
+            return "";
          end if;
          Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("get"));
          Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("org.gnome.desktop.interface"));
-         Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("color-scheme"));
+         Words.Append (Ada.Strings.Unbounded.To_Unbounded_String (Key));
          declare
             Outcome : constant Hostkit.Process.Process_Outcome :=
               Hostkit.Process.Run_Captured
@@ -45,7 +43,7 @@ package body Hostkit.Appearance is
             if Outcome.Started and then not Outcome.Timed_Out and then Outcome.Exit_Status = 0 then
                Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Output);
                if not Ada.Text_IO.End_Of_File (File) then
-                  Result := Read_Scheme (Ada.Text_IO.Get_Line (File));
+                  Result := Ada.Strings.Unbounded.To_Unbounded_String (Ada.Text_IO.Get_Line (File));
                end if;
                Ada.Text_IO.Close (File);
             end if;
@@ -54,15 +52,27 @@ package body Hostkit.Appearance is
                if Ada.Text_IO.Is_Open (File) then
                   Ada.Text_IO.Close (File);
                end if;
-               Result := Unknown;
+               Result := Ada.Strings.Unbounded.Null_Unbounded_String;
          end;
          declare
             Removed : constant Hostkit.Fs.Delete_Tree_Outcome := Hostkit.Fs.Delete_Tree_No_Follow (Folder)
               with Unreferenced;
          begin
-            return Result;
+            return Ada.Strings.Unbounded.To_String (Result);
          end;
       end;
+   end Interface_Key;
+
+   function Preferred return Scheme is
+      Theme   : constant String :=
+        (if Ada.Environment_Variables.Exists ("GTK_THEME") then Ada.Environment_Variables.Value ("GTK_THEME") else "");
+   begin
+      if Theme'Length > 5 and then Theme (Theme'Last - 4 .. Theme'Last) = ":dark" then
+         return Dark;
+      end if;
+      return Read_Scheme (Interface_Key ("color-scheme"));
    end Preferred;
+
+   function Reduced_Motion return Boolean is (Interface_Key ("enable-animations") = "false");
 
 end Hostkit.Appearance;

@@ -35,6 +35,32 @@ package body Hostkit.Appearance is
    Any_Application : constant System.Address
      with Import, Convention => C, External_Name => "kCFPreferencesAnyApplication";
 
+   function CFPreferencesGetAppBooleanValue
+     (Key, Application : System.Address; Valid : access Interfaces.C.unsigned_char) return Interfaces.C.unsigned_char
+     with Import, Convention => C, External_Name => "CFPreferencesGetAppBooleanValue";
+
+   function Reduced_Motion return Boolean is
+      use type Interfaces.C.unsigned_char;
+      Key    : constant System.Address :=
+        CFStringCreateWithCString (System.Null_Address, Interfaces.C.To_C ("reduceMotion"), CF_String_Encoding_UTF8);
+      Domain : constant System.Address :=
+        CFStringCreateWithCString (System.Null_Address, Interfaces.C.To_C ("com.apple.universalaccess"),
+                                   CF_String_Encoding_UTF8);
+      Valid  : aliased Interfaces.C.unsigned_char := 0;
+      Result : Boolean := False;
+   begin
+      if Key /= System.Null_Address and then Domain /= System.Null_Address then
+         Result := CFPreferencesGetAppBooleanValue (Key, Domain, Valid'Access) /= 0 and then Valid /= 0;
+      end if;
+      if Key /= System.Null_Address then
+         CFRelease (Key);
+      end if;
+      if Domain /= System.Null_Address then
+         CFRelease (Domain);
+      end if;
+      return Result;
+   end Reduced_Motion;
+
    function Preferred return Scheme is
       use type Interfaces.C.unsigned_long;
       Key    : constant System.Address :=
