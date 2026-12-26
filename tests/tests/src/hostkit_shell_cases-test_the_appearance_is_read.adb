@@ -1,4 +1,5 @@
 with Ada.Environment_Variables;
+with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
 with Hostkit.Fs;
@@ -17,6 +18,18 @@ is
    Had   : constant Boolean := Ada.Environment_Variables.Exists ("GTK_THEME");
    Kept  : constant String := (if Had then Ada.Environment_Variables.Value ("GTK_THEME") else "");
    Found : constant Hostkit.Appearance.Scheme := Hostkit.Appearance.Preferred;
+   function Interface_Schema return Boolean is
+      Words : Hostkit.String_Vectors.Vector;
+   begin
+      Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("list-keys"));
+      Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("org.gnome.desktop.interface"));
+      declare
+         Outcome : constant Hostkit.Process.Process_Outcome :=
+           Hostkit.Process.Run_Captured (Hostkit.Process.Locate ("gsettings"), Words, Timeout_Ms => 2_000);
+      begin
+         return Outcome.Started and then not Outcome.Timed_Out and then Outcome.Exit_Status = 0;
+      end;
+   end Interface_Schema;
 begin
    case Hostkit.Host.Current is
       when Hostkit.Host.MacOS | Hostkit.Host.Windows =>
@@ -55,8 +68,9 @@ begin
             Ada.Environment_Variables.Set ("PATH", Path);
          end;
          --  GSettings' keyfile backend in a folder of its own: what the user
-         --  set, without touching their settings.
-         if Hostkit.Process.Locate ("gsettings") /= "" then
+         --  set, without touching their settings. Only where the desktop's
+         --  interface schema is installed, as on a desktop.
+         if Hostkit.Process.Locate ("gsettings") /= "" and then Interface_Schema then
             declare
                Folder : constant String := Hostkit.Fs.Create_Temporary_Directory ("hostkit-gsettings");
                Config : constant String :=
