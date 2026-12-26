@@ -17,6 +17,15 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Printing`: printing pages as pictures, in process, on Windows.** Windows has no
+  program a caller could hand a PDF to without a shell, so a job is a WINSPOOL device context
+  made with the driver's own DEVMODE, copies and duplex set in it where the driver offers
+  them; each page goes in as a 32-bit bitmap through StretchDIBits, scaled to fit the
+  printable area and centred. `Printers` and `Default_Printer` come from EnumPrintersW and
+  GetDefaultPrinterW. Linux and macOS print through CUPS's lp, which a caller starts with the
+  PDF itself; libcups is not bound, so every call refuses there. Links winspool on Windows.
+  The Windows body has been compiled for checking only; only Linux has run the test.
+
 - **`Hostkit.Speech` and `Hostkit.Image_Clipboard`: speech and pictures on the clipboard,
   in process, on Windows.** Windows has no program that speaks a text or puts a picture on
   the clipboard without a shell, so `Speech.Speak` hands the text to SAPI's SpVoice (always
