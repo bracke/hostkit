@@ -662,7 +662,62 @@ package body Hostkit.Fs is
       --  its read-only attribute: put back if the replace still fails.
       Kept        : C_DWord := Invalid_File_Attributes;
       Ignored     : Interfaces.C.int;
+
+      --  Windows 10's POSIX rename: the target's name moves to the source at
+      --  once even while a reader holds the target open (sharing delete),
+      --  where MoveFileEx refuses until the last such reader lets go. The
+      --  reader keeps the bytes it opened, as on POSIX. False where the
+      --  volume or the system cannot (FAT, before Windows 10 1607), or the
+      --  rename is refused, for MoveFileEx to try.
+      function Posix_Rename return Boolean is
+         Delete_Access        : constant C_DWord := 16#0001_0000#;
+         Share_All            : constant C_DWord := File_Share_Read + File_Share_Write + File_Share_Delete;
+         File_Rename_Info_Ex  : constant Interfaces.C.int := 22;
+         Replace_If_Exists    : constant C_DWord := 16#0000_0001#;
+         Posix_Semantics      : constant C_DWord := 16#0000_0002#;
+         Name_Length          : constant Natural := Wide_Target'Length - 1;
+
+         --  FILE_RENAME_INFO with its name, NUL ended.
+         type Rename_Info is record
+            Flags      : C_DWord;
+            Root       : System.Address;
+            Name_Bytes : C_DWord;
+            Name       : Wide_String (1 .. Name_Length + 1);
+         end record
+           with Convention => C;
+
+         function Set_File_Information_By_Handle
+           (Object : System.Address;
+            Class  : Interfaces.C.int;
+            Info   : System.Address;
+            Size   : C_DWord)
+            return Interfaces.C.int
+           with Import => True, Convention => Stdcall, External_Name => "SetFileInformationByHandle";
+
+         Info   : aliased Rename_Info :=
+           (Flags      => Replace_If_Exists + Posix_Semantics,
+            Root       => System.Null_Address,
+            Name_Bytes => C_DWord (2 * Name_Length),
+            Name       => Wide_Target);
+         Source_Handle : constant System.Address :=
+           Create_File (Wide_Source'Address, Delete_Access, Share_All, System.Null_Address, Open_Existing,
+                        File_Flag_Backup_Semantics, System.Null_Address);
+         Renamed : Boolean;
+         Closed  : Interfaces.C.int;
+         pragma Unreferenced (Closed);
+      begin
+         if System."=" (Source_Handle, Invalid_Handle_Value) then
+            return False;
+         end if;
+         Renamed := Set_File_Information_By_Handle
+           (Source_Handle, File_Rename_Info_Ex, Info'Address, C_DWord (Rename_Info'Size / 8)) /= 0;
+         Closed := Close_Handle (Source_Handle);
+         return Renamed;
+      end Posix_Rename;
    begin
+      if Posix_Rename then
+         return True;
+      end if;
       --  A file just written is often held a moment by someone else (a
       --  virus scanner, the indexer) that did not share deletion; the move
       --  is refused until they let go. Try again, briefly, for that only.
