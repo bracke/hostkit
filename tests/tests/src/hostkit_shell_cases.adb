@@ -19,6 +19,7 @@ with Hostkit.Limits;
 with Hostkit.Memory_Ceiling;
 with Hostkit.Locks;
 with Hostkit.Metadata;
+with Hostkit.Audio_Output;
 with Hostkit.Microphone;
 with Hostkit.Pty;
 with Hostkit.Shell_Icons;
@@ -160,6 +161,10 @@ package body Hostkit_Shell_Cases is
    is separate;
 
    procedure Test_Sound_Is_Windows_Only (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+
+   --  Sound out: a host that can play takes silence, tells how much was heard -- never more than
+   --  written, never going back -- and keeps the position over a flush; one that cannot says why.
+   procedure Test_Sound_Output_Plays_Or_Says_Why_Not (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Printing_Is_Windows_Only
      (T : in out AUnit.Test_Cases.Test_Case'Class)
@@ -721,6 +726,9 @@ package body Hostkit_Shell_Cases is
          "speech on every host, its program stood in for; the image clipboard on Windows only");
       Register_Routine
         (T, Test_Sound_Is_Windows_Only'Access, "sound : Windows plays WAV files in process, other hosts refuse");
+      Register_Routine
+        (T, Test_Sound_Output_Plays_Or_Says_Why_Not'Access,
+         "audio output : sound plays and tells how much was heard, or says why not");
       Register_Routine
         (T, Test_Printing_Is_Windows_Only'Access,
          "printing : Windows prints pictures through GDI, other hosts refuse");

@@ -17,6 +17,15 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Audio_Output`: sound out, with how much has been heard.** Interleaved signed
+  16-bit samples at any rate from 8 to 192 kHz and up to 8 channels go to the default output,
+  and `Played` says how many frames the listener has heard, so a picture can follow the sound.
+  `Flush` drops what is queued and keeps the position (a pause); `Drain` waits for the end.
+  Linux uses PulseAudio's simple library, opened by name (pipewire-pulse answers it), and counts
+  heard frames as written less the server's latency; Windows uses winmm's waveOut and its
+  position; macOS an AudioToolbox output queue, counting the buffers it hands back. Hosts
+  without it refuse with a reason. Tested on Linux with PipeWire; the Windows and macOS bodies
+  are compile-checked only.
 - **`Hostkit.Printing`: printing pages as pictures, in process, on Windows.** Windows has no
   program a caller could hand a PDF to without a shell, so a job is a WINSPOOL device context
   made with the driver's own DEVMODE, copies and duplex set in it where the driver offers
