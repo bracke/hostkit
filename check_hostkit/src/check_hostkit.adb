@@ -1,11 +1,15 @@
 with Ada.Command_Line;
 with Ada.Directories;
+with Ada.Environment_Variables;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
+with GNAT.OS_Lib;
+
 with Project_Tools.Alire_Manifests;
 with Project_Tools.Files;
+with Project_Tools.Lanes;
 with Project_Tools.Processes;
 with Project_Tools.Text;
 with Project_Tools.Tree_Checks;
@@ -232,6 +236,46 @@ procedure Check_Hostkit is
    --  no target, no runtime and no dependencies of the unit: it answers the
    --  one question a foreign body can be asked from here, and answers it in
    --  about a second.
+   --  The toolchain's gcc, found on the PATH Alire gives this crate, so the parses can run side by side:
+   --  concurrent "alr exec" runs collide in Alire's workspace. "" when it cannot be found.
+   function Toolchain_GCC (Alr : String) return String is
+      Status : aliased Integer := -1;
+      Output : constant String :=
+        Project_Tools.Processes.Command_Output
+          (Alr, GNAT.OS_Lib.Argument_List'[new String'("-n"), new String'("printenv"), new String'("--unix")],
+           Status => Status'Access);
+      Key    : constant String := "export PATH=""";
+      First  : constant Natural := Ada.Strings.Fixed.Index (Output, Key);
+   begin
+      if Status /= 0 or else First = 0 then
+         return "";
+      end if;
+      declare
+         From : constant Positive := First + Key'Length;
+         Stop : constant Natural := Ada.Strings.Fixed.Index (Output (From .. Output'Last), """");
+         Old  : constant String :=
+           (if Ada.Environment_Variables.Exists ("PATH") then Ada.Environment_Variables.Value ("PATH") else "");
+         use type GNAT.OS_Lib.String_Access;
+         Found : GNAT.OS_Lib.String_Access;
+      begin
+         if Stop = 0 then
+            return "";
+         end if;
+         Ada.Environment_Variables.Set ("PATH", Output (From .. Stop - 1));
+         Found := GNAT.OS_Lib.Locate_Exec_On_Path ("gcc");
+         Ada.Environment_Variables.Set ("PATH", Old);
+         if Found = null then
+            return "";
+         end if;
+         declare
+            Path : constant String := Found.all;
+         begin
+            GNAT.OS_Lib.Free (Found);
+            return Path;
+         end;
+      end;
+   end Toolchain_GCC;
+
    procedure Require_Every_Host_Body_Parses is
       Alr : constant String :=
         Project_Tools.Processes.Locate_Command ("alr");
@@ -251,56 +295,65 @@ procedure Check_Hostkit is
          return;
       end if;
 
-      for Host of Hosts loop
-         declare
-            Where  : constant String :=
-              Root & "/src/platform/" & To_String (Host);
-            Search : Ada.Directories.Search_Type;
-            Item   : Ada.Directories.Directory_Entry_Type;
-         begin
-            if Ada.Directories.Exists (Where) then
-               Ada.Directories.Start_Search (Search, Where, "*.ad[sb]");
-
-               while Ada.Directories.More_Entries (Search) loop
-                  Ada.Directories.Get_Next_Entry (Search, Item);
-
+      --  Every body is parsed on its own, side by side: one gcc each, so a run takes a fraction of the time.
+      declare
+         GCC   : constant String := Toolchain_GCC (Alr);
+         Count : Natural := 0;
+      begin
+         if GCC = "" then
+            Error ("the toolchain's gcc was not found on the PATH alr printenv gives");
+            return;
+         end if;
+         for Pass in 1 .. 2 loop
+            declare
+               Jobs   : Project_Tools.Lanes.Job_List (1 .. Count);
+               Next   : Natural := 0;
+            begin
+               for Host of Hosts loop
                   declare
-                     Name : constant String :=
-                       Ada.Directories.Simple_Name (Item);
-                     Args : Project_Tools.Processes.Argument_Vectors.Vector;
+                     Where  : constant String := Root & "/src/platform/" & To_String (Host);
+                     Search : Ada.Directories.Search_Type;
+                     Item   : Ada.Directories.Directory_Entry_Type;
                   begin
-                     Args.Append (To_Unbounded_String ("exec"));
-                     Args.Append (To_Unbounded_String ("--"));
-                     Args.Append (To_Unbounded_String ("gcc"));
-                     Args.Append (To_Unbounded_String ("-c"));
-                     Args.Append (To_Unbounded_String ("-gnats"));
-                     Args.Append (To_Unbounded_String ("-gnat2022"));
-                     Args.Append (To_Unbounded_String ("-x"));
-                     Args.Append (To_Unbounded_String ("ada"));
-                     Args.Append
-                       (To_Unbounded_String
-                          (Where & "/" & Name));
-
-                     if Project_Tools.Processes.Run_Status
-                           (Label   => "syntax check " & To_String (Host)
-                                      & "/" & Name,
-                           Dir     => Root,
-                           Program => Alr,
-                           Args    => Args,
-                           Quiet   => True) /= 0
-                     then
-                        Error
-                          ("src/platform/" & To_String (Host) & "/" & Name
-                           & " does not parse; it would fail on that host's "
-                           & "runner and nowhere else");
+                     if Ada.Directories.Exists (Where) then
+                        Ada.Directories.Start_Search (Search, Where, "*.ad[sb]");
+                        while Ada.Directories.More_Entries (Search) loop
+                           Ada.Directories.Get_Next_Entry (Search, Item);
+                           Next := Next + 1;
+                           if Pass = 2 then
+                              Jobs (Next) :=
+                                Project_Tools.Lanes.Job_Of
+                                  (To_String (Host) & "/" & Ada.Directories.Simple_Name (Item), GCC,
+                                   [To_Unbounded_String ("-c"),
+                                    To_Unbounded_String ("-gnats"), To_Unbounded_String ("-gnat2022"),
+                                    To_Unbounded_String ("-x"), To_Unbounded_String ("ada"),
+                                    To_Unbounded_String (Where & "/" & Ada.Directories.Simple_Name (Item))]);
+                           end if;
+                        end loop;
+                        Ada.Directories.End_Search (Search);
                      end if;
                   end;
                end loop;
-
-               Ada.Directories.End_Search (Search);
-            end if;
-         end;
-      end loop;
+               if Pass = 1 then
+                  Count := Next;
+               else
+                  Ada.Directories.Set_Directory (Root);
+                  declare
+                     Results : constant Project_Tools.Lanes.Result_List :=
+                       Project_Tools.Lanes.Run_Side_By_Side (Jobs, At_Once => 8, Failures_Only => True);
+                  begin
+                     for Index in Jobs'Range loop
+                        if not Results (Index) then
+                           Error
+                             ("src/platform/" & To_String (Jobs (Index).Label)
+                              & " does not parse; it would fail on that host's runner and nowhere else");
+                        end if;
+                     end loop;
+                  end;
+               end if;
+            end;
+         end loop;
+      end;
    end Require_Every_Host_Body_Parses;
 
    --  No Linux body may spell O_NOFOLLOW or O_DIRECTORY as a number. Their
