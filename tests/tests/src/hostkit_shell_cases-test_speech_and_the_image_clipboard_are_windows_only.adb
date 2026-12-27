@@ -16,8 +16,36 @@ begin
          --  Purging nothing calls ISpVoice::Speak through its vtable slot: a wrong slot fails here.
          Hostkit.Speech.Stop;
          Assert (Hostkit.Image_Clipboard.Put (2, 1, Pixels, No_Png), "Windows refused a bitmap on its clipboard");
-      when others =>
-         Assert (not Hostkit.Speech.Speak ("text"), "a host without a bound speech service claimed to speak");
+         Assert (not Hostkit.Speech.Failed, "SpVoice never reports a failure");
+      when Hostkit.Host.Linux | Hostkit.Host.MacOS =>
+         --  The speech program stood in for, so nothing is heard: sleep with the text as its
+         --  argument speaks for that many seconds, false fails, true is done at once.
+         Assert (not Hostkit.Speech.Speak ([1 .. Hostkit.Speech.Max_Text + 1 => 'a']), "an overlong text");
+         Assert (not Hostkit.Speech.Speak ("a" & ASCII.NUL & "b"), "a text with a NUL");
+         Hostkit.Speech.Use_Program ("sleep");
+         Assert (Hostkit.Speech.Speak ("30", "de") and then Hostkit.Speech.Speaking, "speaking");
+         Hostkit.Speech.Stop;
+         Assert (not Hostkit.Speech.Speaking and then not Hostkit.Speech.Failed, "stopped");
+         Assert (Hostkit.Speech.Speak ("30") and then Hostkit.Speech.Speak ("0.1"), "a text replaced");
+         for Tick in 1 .. 200 loop
+            exit when not Hostkit.Speech.Speaking;
+            delay 0.05;
+         end loop;
+         Assert (not Hostkit.Speech.Speaking and then not Hostkit.Speech.Failed, "spoken to its end");
+         Hostkit.Speech.Use_Program ("false");
+         Assert (Hostkit.Speech.Speak ("x"), "a speech program started");
+         for Tick in 1 .. 200 loop
+            exit when not Hostkit.Speech.Speaking;
+            delay 0.05;
+         end loop;
+         Assert (Hostkit.Speech.Failed, "and failed");
+         Hostkit.Speech.Use_Program ("no-such-speech-program-anywhere");
+         Assert (not Hostkit.Speech.Speak ("x") and then not Hostkit.Speech.Speaking, "no speech program");
+         Hostkit.Speech.Use_Program ("");
+         Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, No_Png),
+                 "a host without a bound clipboard claimed to hold a picture");
+      when Hostkit.Host.Unsupported =>
+         Assert (not Hostkit.Speech.Speak ("text"), "a host without a speech service claimed to speak");
          Hostkit.Speech.Stop;
          Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, No_Png),
                  "a host without a bound clipboard claimed to hold a picture");

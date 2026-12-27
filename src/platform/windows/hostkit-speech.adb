@@ -82,11 +82,23 @@ package body Hostkit.Speech is
    --  SetOutput, GetOutputObjectToken, GetOutputStream, Pause, Resume, SetVoice, GetVoice, Speak.
    Speak_Slot : constant := 20;
 
+   type Wait_Method is access function (This : System.Address; Milliseconds : C_DWord) return HRESULT
+     with Convention => Stdcall;
+
+   function To_Wait is new Ada.Unchecked_Conversion (System.Address, Wait_Method);
+
+   --  ISpVoice::WaitUntilDone, after Speak: SpeakStream, GetStatus, Skip, SetPriority,
+   --  GetPriority, SetAlertBoundary, GetAlertBoundary, SetRate, GetRate, SetVolume, GetVolume.
+   --  S_OK once all is spoken, S_FALSE while it is not.
+   Wait_Slot : constant := 32;
+   S_False : constant HRESULT := 1;
+
    type Text_Access is access Wide_String;
    procedure Free is new Ada.Unchecked_Deallocation (Wide_String, Text_Access);
 
    task Voice is
       entry Say (Text : Wide_String; Accepted : out Boolean);
+      entry Busy (Speaking : out Boolean);
    end Voice;
 
    task body Voice is
@@ -132,20 +144,36 @@ package body Hostkit.Speech is
                end if;
             end Say;
          or
+            accept Busy (Speaking : out Boolean) do
+               Speaking := Ready and then To_Wait (Slot (Object, Wait_Slot)) (Object, 0) = S_False;
+            end Busy;
+         or
             terminate;
          end select;
       end loop;
    end Voice;
 
-   function Speak (Text : String) return Boolean is
+   function Speak (Text : String; Language : String := "") return Boolean is
+      pragma Unreferenced (Language);
       Accepted : Boolean;
    begin
-      if Text'Length = 0 then
+      if Text'Length = 0 or else Text'Length > Max_Text then
          return False;
       end if;
       Voice.Say (Hostkit.Windows_Paths.From_UTF_8 (Text), Accepted);
       return Accepted;
    end Speak;
+
+   function Speaking return Boolean is
+      Result : Boolean;
+   begin
+      Voice.Busy (Result);
+      return Result;
+   end Speaking;
+
+   function Failed return Boolean is (False);
+
+   procedure Use_Program (Program : String) is null;
 
    procedure Stop is
       Ignored : Boolean;

@@ -717,7 +717,7 @@ package body Hostkit_Shell_Cases is
          "descriptors : a file held open for reading can be replaced by an atomic write");
       Register_Routine
         (T, Test_Speech_And_The_Image_Clipboard_Are_Windows_Only'Access,
-         "speech, image clipboard : Windows takes them in process, other hosts refuse");
+         "speech on every host, its program stood in for; the image clipboard on Windows only");
       Register_Routine
         (T, Test_Sound_Is_Windows_Only'Access, "sound : Windows plays WAV files in process, other hosts refuse");
       Register_Routine

@@ -1,25 +1,45 @@
---  Speaking text with the host's own speech service, inside the program.
+--  Speaking text with the host's own speech service.
 --
 --  Windows has one in every installation, SAPI's SpVoice, and no program that a caller could
 --  start to speak a text without a shell; so on Windows the text is handed to SpVoice here,
 --  always as plain text, never as SAPI markup, so a document cannot steer the voice. Linux
---  and macOS speak through programs (spd-say, say) that a caller starts with the text as an
---  argument, and their in-process services (speech-dispatcher's C library, AppKit's
---  NSSpeechSynthesizer) are not bound here: there both calls refuse, deliberately, rather
---  than pretend to speak.
+--  speaks through Speech Dispatcher's spd-say and macOS through say, started here as a child
+--  with the text as an argument, never through a shell; their in-process services
+--  (speech-dispatcher's C library, AppKit's NSSpeechSynthesizer) are not bound.
+--
+--  One text at a time: Speaking tells when it is done, so a caller reading a long text can
+--  hand it over a sentence at a time.
 package Hostkit.Speech is
+
+   --  Most UTF-8 bytes of one text; a longer one is refused.
+   Max_Text : constant := 16_000;
 
    --  Start speaking a text, stopping any text this program was speaking.
    --
    --  Windows: SpVoice::Speak with SPF_ASYNC, SPF_PURGEBEFORESPEAK and SPF_IS_NOT_XML, on a
-   --  task of this package's that owns the voice. Linux, macOS and unsupported hosts: False.
+   --  task of this package's that owns the voice, in the default voice. Linux: spd-say -w,
+   --  in Language where given. macOS: say, in the default voice. Unsupported hosts: False.
    --
-   --  @param Text UTF-8 text.
+   --  @param Text UTF-8 text, at most Max_Text bytes, with no NUL.
+   --  @param Language An ISO language code such as "de" or "en-GB", or "" for the default;
+   --         only letters, digits and '-' are taken, else it is ignored.
    --  @return True when the host accepted the text for speaking.
-   function Speak (Text : String) return Boolean;
+   function Speak (Text : String; Language : String := "") return Boolean;
 
-   --  Stop speaking. Windows: SpVoice::Speak of nothing with SPF_PURGEBEFORESPEAK; elsewhere
-   --  there is nothing this package started, so nothing happens.
+   --  Whether the text last given to Speak is still being spoken.
+   function Speaking return Boolean;
+
+   --  Whether the text last given to Speak, now done, could not be spoken: the speech
+   --  program failed, as spd-say does with no Speech Dispatcher to reach. Windows: False.
+   function Failed return Boolean;
+
+   --  Stop speaking. Windows: SpVoice::Speak of nothing with SPF_PURGEBEFORESPEAK. Linux: the
+   --  child ends, and spd-say -S stops what Speech Dispatcher was still saying of it. macOS:
+   --  the child ends.
    procedure Stop;
+
+   --  For tests: Linux and macOS start Program, with the text as its one argument, in place
+   --  of their speech program; "" puts that back. Windows and unsupported hosts ignore it.
+   procedure Use_Program (Program : String);
 
 end Hostkit.Speech;
