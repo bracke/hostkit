@@ -24,6 +24,7 @@ with Hostkit.Pty;
 with Hostkit.Shell_Icons;
 with Hostkit.Host;
 with Hostkit.Image_Clipboard;
+with Hostkit.Sound;
 with Hostkit.Speech;
 with Hostkit.Printing;
 with Hostkit.Process;
@@ -156,6 +157,8 @@ package body Hostkit_Shell_Cases is
    procedure Test_Speech_And_The_Image_Clipboard_Are_Windows_Only
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
+
+   procedure Test_Sound_Is_Windows_Only (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Printing_Is_Windows_Only
      (T : in out AUnit.Test_Cases.Test_Case'Class)
@@ -715,6 +718,8 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_Speech_And_The_Image_Clipboard_Are_Windows_Only'Access,
          "speech, image clipboard : Windows takes them in process, other hosts refuse");
+      Register_Routine
+        (T, Test_Sound_Is_Windows_Only'Access, "sound : Windows plays WAV files in process, other hosts refuse");
       Register_Routine
         (T, Test_Printing_Is_Windows_Only'Access,
          "printing : Windows prints pictures through GDI, other hosts refuse");
