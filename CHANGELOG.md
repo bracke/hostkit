@@ -32,13 +32,21 @@ recently enough to matter to somebody pinning it; the history before that is in
   through programs a caller starts, and their sound services are not bound: both refuse
   there. The Windows body has been compiled for checking only; only Linux has run the test.
 
-- **`Hostkit.Speech` and `Hostkit.Image_Clipboard`: speech and pictures on the clipboard,
-  in process, on Windows.** Windows has no program that speaks a text or puts a picture on
-  the clipboard without a shell, so `Speech.Speak` hands the text to SAPI's SpVoice (always
-  as plain text, never SAPI markup) and `Image_Clipboard.Put` sets CF_DIB and the
-  registered "PNG" format through user32. Linux and macOS speak and copy through programs
-  a caller starts, and their in-process services are not bound: both refuse there. The
-  Windows bodies have been compiled for checking only; only Linux has run the test.
+- **`Hostkit.Speech`: speech on every host, in a voice of the text's language.**
+  `Speak` takes a language and stops what was being spoken; `Speaking` says whether the
+  text is still being spoken and `Failed` whether it could not be, so a caller can read a
+  long text a sentence at a time. Windows hands the text to SAPI's SpVoice, escaped inside
+  `<voice required="Language=...">` markup so the text cannot steer the voice; Linux runs
+  `spd-say -w -l language`, and macOS `say -v` with the voice `say -v ?` lists for the
+  language, each as a child with the text as an argument. `Hostkit.Speech.Voices` chooses
+  the voice and builds the markup as text, tested on every host; `Use_Program` stands a
+  program in for the speech program in tests. Windows CI has run only its purge call; the
+  markup and the macOS voice choice have been compiled for checking only.
+
+- **`Hostkit.Image_Clipboard`: pictures on the clipboard, in process, on Windows.** Windows
+  has no program that puts a picture on the clipboard without a shell, so `Put` sets
+  CF_DIB and the registered "PNG" format through user32. Linux and macOS copy through
+  programs a caller starts: it refuses there.
 
 - **`Hostkit.Foreign_Allocations`: a say over the memory C allocates.**
   `Install` has the host's allocator ask a program's function before each

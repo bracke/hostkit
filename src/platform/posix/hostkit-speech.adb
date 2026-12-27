@@ -1,5 +1,10 @@
+with Ada.Directories;
+with Ada.Streams.Stream_IO;
 with Ada.Strings.Unbounded;
+with Hostkit.Fs;
 with Hostkit.Host;
+with Hostkit.Process;
+with Hostkit.Speech.Voices;
 with Hostkit.Signals;
 with Hostkit.Spawn;
 
@@ -16,6 +21,59 @@ package body Hostkit.Speech is
    Running : Boolean := False;
    Last_Failed : Boolean := False;
    Stand_In : Unbounded_String;
+
+   --  macOS: the voices say -v ? lists, asked once.
+   Listed : Boolean := False;
+   Listing : Unbounded_String;
+
+   --  What say -v ? prints, "" where it cannot be had.
+   function Voice_Listing return String is
+   begin
+      if Listed then
+         return To_String (Listing);
+      end if;
+      Listed := True;
+      declare
+         Folder : constant String := Hostkit.Fs.Create_Temporary_Directory ("hostkit-voices");
+      begin
+         if Folder = "" then
+            return "";
+         end if;
+         declare
+            Output : constant String := Ada.Directories.Compose (Folder, "voices.txt");
+            Arguments : String_Vectors.Vector;
+            Outcome : Hostkit.Process.Process_Outcome;
+         begin
+            Arguments.Append (To_Unbounded_String ("-v"));
+            Arguments.Append (To_Unbounded_String ("?"));
+            Outcome := Hostkit.Process.Run_Captured
+              ("/usr/bin/say", Arguments, Stdout_Path => Output, Timeout_Ms => 10_000);
+            if Outcome.Started and then not Outcome.Timed_Out and then Outcome.Exit_Status = 0
+              and then Ada.Directories.Exists (Output) and then Ada.Directories.Size (Output) in 1 .. 1_000_000
+            then
+               declare
+                  File : Ada.Streams.Stream_IO.File_Type;
+                  Text : String (1 .. Natural (Ada.Directories.Size (Output)));
+               begin
+                  Ada.Streams.Stream_IO.Open (File, Ada.Streams.Stream_IO.In_File, Output);
+                  String'Read (Ada.Streams.Stream_IO.Stream (File), Text);
+                  Ada.Streams.Stream_IO.Close (File);
+                  Listing := To_Unbounded_String (Text);
+               end;
+            end if;
+         exception
+            when others =>
+               null;
+         end;
+         begin
+            Ada.Directories.Delete_Tree (Folder);
+         exception
+            when others =>
+               null;
+         end;
+      end;
+      return To_String (Listing);
+   end Voice_Listing;
 
    procedure Use_Program (Program : String) is
    begin
@@ -108,6 +166,16 @@ package body Hostkit.Speech is
             Arguments.Append (To_Unbounded_String (Text));
             Running := Hostkit.Spawn.Start ("spd-say", Arguments, (others => <>), Child) = Hostkit.Spawn.Spawn_Ok;
          when Hostkit.Host.MacOS =>
+            if Plain_Language then
+               declare
+                  Voice : constant String := Hostkit.Speech.Voices.Mac_Voice (Voice_Listing, Language);
+               begin
+                  if Voice /= "" then
+                     Arguments.Append (To_Unbounded_String ("-v"));
+                     Arguments.Append (To_Unbounded_String (Voice));
+                  end if;
+               end;
+            end if;
             Arguments.Append (To_Unbounded_String ("--"));
             Arguments.Append (To_Unbounded_String (Text));
             Running := Hostkit.Spawn.Start ("/usr/bin/say", Arguments, (others => <>), Child)

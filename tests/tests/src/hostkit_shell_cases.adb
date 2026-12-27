@@ -26,6 +26,7 @@ with Hostkit.Host;
 with Hostkit.Image_Clipboard;
 with Hostkit.Sound;
 with Hostkit.Speech;
+with Hostkit.Speech.Voices;
 with Hostkit.Printing;
 with Hostkit.Process;
 with Hostkit.Signals;

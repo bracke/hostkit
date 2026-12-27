@@ -6,7 +6,29 @@ is
    --  Two by one: a red pixel, then a half transparent blue one.
    Pixels : constant Ada.Streams.Stream_Element_Array (1 .. 8) := [255, 0, 0, 255, 0, 0, 255, 128];
    No_Png : constant Ada.Streams.Stream_Element_Array (1 .. 0) := [others => 0];
+   LF : constant String := [ASCII.LF];
+   --  As say -v ? prints it, names with spaces and brackets among them.
+   Listing : constant String :=
+     "Albert              en_US    # Hello! My name is Albert." & LF
+     & "Anna                de_DE    # Hallo! Ich heisse Anna." & LF
+     & "Eddy (German (Germany)) de_DE    # Hallo! Ich heisse Eddy." & LF
+     & "Grandma (Deutsch (Oesterreich)) de_AT # Servus!" & LF
+     & "Daniel              en_GB    # Hello! My name is Daniel." & LF
+     & "a broken line" & LF;
+   use Hostkit.Speech.Voices;
 begin
+   --  A voice for a language, chosen as text on every host.
+   Assert (Mac_Voice (Listing, "de") = "Anna", "de: the first German voice, not " & Mac_Voice (Listing, "de"));
+   Assert (Mac_Voice (Listing, "de-AT") = "Grandma (Deutsch (Oesterreich))", "de-AT: the Austrian voice");
+   Assert (Mac_Voice (Listing, "EN-gb") = "Daniel" and then Mac_Voice (Listing, "en-CA") = "Albert",
+           "a region matched, else the language's first voice");
+   Assert (Mac_Voice (Listing, "fr") = "" and then Mac_Voice (Listing, "") = ""
+           and then Mac_Voice ("", "de") = "" and then Mac_Voice ("Anna de_DE", "de") = "",
+           "no voice: none of the language, no language, no listing, no #");
+   Assert (Sapi_Markup ("a < b & c > d", 16#407#) = "<voice required=""Language=407"">a &lt; b &amp; c &gt; d</voice>",
+           "markup: " & Sapi_Markup ("a < b & c > d", 16#407#));
+   Assert (Sapi_Markup ("<voice>x</voice>", 0) = "&lt;voice&gt;x&lt;/voice&gt;" and then Sapi_Markup ("", 9) =
+             "<voice required=""Language=9""></voice>", "markup with no language, and an empty text");
    --  Empty text is never handed to a voice, on any host.
    Assert (not Hostkit.Speech.Speak (""), "empty text was accepted for speaking");
    Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels (1 .. 4), No_Png),

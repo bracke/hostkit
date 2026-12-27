@@ -5,6 +5,7 @@ with Interfaces.C;
 with System;
 with System.Address_To_Access_Conversions;
 with System.Storage_Elements;
+with Hostkit.Speech.Voices;
 with Hostkit.Windows_Paths;
 
 --  SAPI's SpVoice, created on a task of this package's in the multithreaded apartment, so no
@@ -56,10 +57,32 @@ package body Hostkit.Speech is
    Clsctx_All           : constant C_DWord := 16#17#;
 
    --  SPF_ASYNC: return at once; SPF_PURGEBEFORESPEAK: drop what is being spoken;
-   --  SPF_IS_NOT_XML: the text is text, never SAPI markup.
+   --  SPF_IS_XML: SAPI markup, made by Voices.Sapi_Markup with the text escaped in it.
    Spf_Async              : constant C_DWord := 16#01#;
    Spf_Purge_Before_Speak : constant C_DWord := 16#02#;
-   Spf_Is_Not_Xml         : constant C_DWord := 16#10#;
+   Spf_Is_Xml             : constant C_DWord := 16#08#;
+
+   function Resolve_Locale_Name
+     (Name : System.Address; Resolved : System.Address; Size : Interfaces.C.int) return Interfaces.C.int
+     with Import, Convention => Stdcall, External_Name => "ResolveLocaleName";
+
+   function Locale_Name_To_LCID (Name : System.Address; Flags : C_DWord) return C_DWord
+     with Import, Convention => Stdcall, External_Name => "LocaleNameToLCID";
+
+   --  The Windows language id of an ISO language code, "de" taken as the
+   --  locale Windows resolves it to (de-DE); 0 where Windows knows none.
+   function Language_Id (Language : String) return Natural is
+      use type Interfaces.C.int;
+      Name : aliased Wide_String := Hostkit.Windows_Paths.From_UTF_8 (Language) & Wide_Character'Val (0);
+      Resolved : aliased Wide_String (1 .. 85) := [others => Wide_Character'Val (0)];
+   begin
+      if Resolve_Locale_Name (Name'Address, Resolved'Address, Resolved'Length) = 0
+        or else Resolved (1) = Wide_Character'Val (0)
+      then
+         return 0;
+      end if;
+      return Natural (Locale_Name_To_LCID (Resolved'Address, 0) mod 16#1_0000#);
+   end Language_Id;
 
    --  A vtable slot of a COM object: its first word points at the table.
    package Address_Cells is new System.Address_To_Access_Conversions (System.Address);
@@ -130,7 +153,7 @@ package body Hostkit.Speech is
                      begin
                         Accepted := not Failed
                           (To_Speak (Slot (Object, Speak_Slot))
-                             (Object, Next.all'Address, Spf_Async + Spf_Purge_Before_Speak + Spf_Is_Not_Xml,
+                             (Object, Next.all'Address, Spf_Async + Spf_Purge_Before_Speak + Spf_Is_Xml,
                               System.Null_Address));
                         if Accepted then
                            --  Speaking it purged the old text, which nothing reads any more.
@@ -154,13 +177,16 @@ package body Hostkit.Speech is
    end Voice;
 
    function Speak (Text : String; Language : String := "") return Boolean is
-      pragma Unreferenced (Language);
+      Plain_Language : constant Boolean := Language'Length in 1 .. 16
+        and then (for all C of Language => C in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-');
       Accepted : Boolean;
    begin
-      if Text'Length = 0 or else Text'Length > Max_Text then
+      if Text'Length = 0 or else Text'Length > Max_Text or else (for some C of Text => C = ASCII.NUL) then
          return False;
       end if;
-      Voice.Say (Hostkit.Windows_Paths.From_UTF_8 (Text), Accepted);
+      Voice.Say (Hostkit.Windows_Paths.From_UTF_8
+                   (Hostkit.Speech.Voices.Sapi_Markup (Text, (if Plain_Language then Language_Id (Language) else 0))),
+                 Accepted);
       return Accepted;
    end Speak;
 

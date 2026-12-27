@@ -2,9 +2,10 @@
 --
 --  Windows has one in every installation, SAPI's SpVoice, and no program that a caller could
 --  start to speak a text without a shell; so on Windows the text is handed to SpVoice here,
---  always as plain text, never as SAPI markup, so a document cannot steer the voice. Linux
---  speaks through Speech Dispatcher's spd-say and macOS through say, started here as a child
---  with the text as an argument, never through a shell; their in-process services
+--  escaped inside SAPI markup that asks for a voice of its language, so the text itself
+--  cannot steer the voice. Linux speaks through Speech Dispatcher's spd-say and macOS
+--  through say, started here as a child with the text as an argument, never through a
+--  shell; their in-process services
 --  (speech-dispatcher's C library, AppKit's NSSpeechSynthesizer) are not bound.
 --
 --  One text at a time: Speaking tells when it is done, so a caller reading a long text can
@@ -16,9 +17,11 @@ package Hostkit.Speech is
 
    --  Start speaking a text, stopping any text this program was speaking.
    --
-   --  Windows: SpVoice::Speak with SPF_ASYNC, SPF_PURGEBEFORESPEAK and SPF_IS_NOT_XML, on a
-   --  task of this package's that owns the voice, in the default voice. Linux: spd-say -w,
-   --  in Language where given. macOS: say, in the default voice. Unsupported hosts: False.
+   --  Windows: SpVoice::Speak with SPF_ASYNC, SPF_PURGEBEFORESPEAK and SPF_IS_XML, on a task
+   --  of this package's that owns the voice, the text escaped in Voices.Sapi_Markup asking
+   --  for a voice of Language. Linux: spd-say -w, in Language where given. macOS: say, with
+   --  the voice say -v ? lists for Language (Voices.Mac_Voice). Each keeps the default voice
+   --  where none of Language is installed. Unsupported hosts: False.
    --
    --  @param Text UTF-8 text, at most Max_Text bytes, with no NUL.
    --  @param Language An ISO language code such as "de" or "en-GB", or "" for the default;
