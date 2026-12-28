@@ -185,7 +185,8 @@ package body Hostkit.Speech is
          return False;
       end if;
       Voice.Say (Hostkit.Windows_Paths.From_UTF_8
-                   (Hostkit.Speech.Voices.Sapi_Markup (Text, (if Plain_Language then Language_Id (Language) else 0), Rate)),
+                   (Hostkit.Speech.Voices.Sapi_Markup
+                      (Text, (if Plain_Language then Language_Id (Language) else 0), Rate)),
                  Accepted);
       return Accepted;
    end Speak;
