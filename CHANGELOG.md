@@ -110,6 +110,11 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Fixed
 
+- **A shared hostkit links on Windows and macOS.** The system libraries were named only for the
+  program that links a static hostkit, so building the library with
+  `HOSTKIT_LIBRARY_TYPE=relocatable` failed there with undefined references. CI now builds the
+  shared library on every host.
+
 - **Windows: a file held open for reading can be replaced.** `Descriptors.Open_File`
   opened read handles without `FILE_SHARE_DELETE`, so an atomic write that ends with
   `Fs.Replace_File` over a file some reader held failed with a sharing violation, as

@@ -90,6 +90,13 @@ jobs:
             exit 1
           fi
 
+      - name: Build the shared library
+        #  A shared library is linked here, not by the program that uses it, so
+        #  it is the only build that shows a system library hostkit.gpr does
+        #  not name. audiolib builds hostkit this way.
+        shell: bash
+        run: alr -n build -- -XHOSTKIT_LIBRARY_TYPE=relocatable
+
       - name: Build and run the test suite
         shell: bash
         working-directory: tests
