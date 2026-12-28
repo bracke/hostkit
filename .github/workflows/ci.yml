@@ -181,7 +181,7 @@ jobs:
             git -C "$1" fetch --depth 1 origin "$2"
             git -C "$1" checkout --detach FETCH_HEAD
           }
-          clone_at project_tools 5ed5f4dcfa10301345933d45e5f78ac0573d8cff
+          clone_at project_tools e2e873676fca4be4dcd9b847a91af4e15c6ab2e7
       - name: Set up Alire
         uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
