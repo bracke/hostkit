@@ -1,5 +1,6 @@
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
+with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
 with Hostkit.Host;
@@ -139,7 +140,8 @@ package body Hostkit.Speech is
       end if;
    end Stop;
 
-   function Speak (Text : String; Language : String := "") return Boolean is
+   function Speak (Text : String; Language : String := ""; Rate : Speech_Rate := 100) return Boolean is
+      function Image (Value : Integer) return String is (Ada.Strings.Fixed.Trim (Value'Image, Ada.Strings.Left));
       Arguments : String_Vectors.Vector;
       Plain_Language : constant Boolean := Language'Length in 1 .. 16
         and then (for all C of Language => C in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-');
@@ -158,6 +160,10 @@ package body Hostkit.Speech is
       case Hostkit.Host.Current is
          when Hostkit.Host.Linux =>
             Arguments.Append (To_Unbounded_String ("-w"));
+            if Rate /= 100 then
+               Arguments.Append (To_Unbounded_String ("-r"));
+               Arguments.Append (To_Unbounded_String (Image (Hostkit.Speech.Voices.Dispatcher_Rate (Rate))));
+            end if;
             if Plain_Language then
                Arguments.Append (To_Unbounded_String ("-l"));
                Arguments.Append (To_Unbounded_String (Language));
@@ -175,6 +181,10 @@ package body Hostkit.Speech is
                      Arguments.Append (To_Unbounded_String (Voice));
                   end if;
                end;
+            end if;
+            if Rate /= 100 then
+               Arguments.Append (To_Unbounded_String ("-r"));
+               Arguments.Append (To_Unbounded_String (Image (Hostkit.Speech.Voices.Say_Rate (Rate))));
             end if;
             Arguments.Append (To_Unbounded_String ("--"));
             Arguments.Append (To_Unbounded_String (Text));

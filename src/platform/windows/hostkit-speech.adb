@@ -176,7 +176,7 @@ package body Hostkit.Speech is
       end loop;
    end Voice;
 
-   function Speak (Text : String; Language : String := "") return Boolean is
+   function Speak (Text : String; Language : String := ""; Rate : Speech_Rate := 100) return Boolean is
       Plain_Language : constant Boolean := Language'Length in 1 .. 16
         and then (for all C of Language => C in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-');
       Accepted : Boolean;
@@ -185,7 +185,7 @@ package body Hostkit.Speech is
          return False;
       end if;
       Voice.Say (Hostkit.Windows_Paths.From_UTF_8
-                   (Hostkit.Speech.Voices.Sapi_Markup (Text, (if Plain_Language then Language_Id (Language) else 0))),
+                   (Hostkit.Speech.Voices.Sapi_Markup (Text, (if Plain_Language then Language_Id (Language) else 0), Rate)),
                  Accepted);
       return Accepted;
    end Speak;

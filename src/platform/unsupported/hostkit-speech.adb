@@ -1,8 +1,8 @@
 --  This host has no speech service this package knows.
 package body Hostkit.Speech is
 
-   function Speak (Text : String; Language : String := "") return Boolean is
-      pragma Unreferenced (Text, Language);
+   function Speak (Text : String; Language : String := ""; Rate : Speech_Rate := 100) return Boolean is
+      pragma Unreferenced (Text, Language, Rate);
    begin
       return False;
    end Speak;

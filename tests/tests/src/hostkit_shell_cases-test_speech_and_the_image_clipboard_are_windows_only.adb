@@ -29,6 +29,14 @@ begin
            "markup: " & Sapi_Markup ("a < b & c > d", 16#407#));
    Assert (Sapi_Markup ("<voice>x</voice>", 0) = "&lt;voice&gt;x&lt;/voice&gt;" and then Sapi_Markup ("", 9) =
              "<voice required=""Language=9""></voice>", "markup with no language, and an empty text");
+   --  A speed asked of each host in its own measure.
+   Assert (Sapi_Markup ("x", 0, 100) = "x" and then Sapi_Markup ("x", 0, 200) = "<rate absspeed=""6"">x</rate>"
+           and then Sapi_Markup ("x", 16#407#, 50) = "<rate absspeed=""-6""><voice required=""Language=407"">x</voice>"
+             & "</rate>" and then Sapi_Markup ("x", 0, 110) = "<rate absspeed=""1"">x</rate>",
+           "SAPI's rate: " & Sapi_Markup ("x", 0, 200) & " " & Sapi_Markup ("x", 0, 50));
+   Assert (Dispatcher_Rate (100) = 0 and then Dispatcher_Rate (200) = 100 and then Dispatcher_Rate (50) = -100
+           and then Dispatcher_Rate (150) = 50, "spd-say's rate");
+   Assert (Say_Rate (100) = 175 and then Say_Rate (200) = 350 and then Say_Rate (50) = 87, "say's words a minute");
    --  Empty text is never handed to a voice, on any host.
    Assert (not Hostkit.Speech.Speak (""), "empty text was accepted for speaking");
    Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels (1 .. 4), No_Png),
@@ -48,7 +56,7 @@ begin
          Assert (Hostkit.Speech.Speak ("30", "de") and then Hostkit.Speech.Speaking, "speaking");
          Hostkit.Speech.Stop;
          Assert (not Hostkit.Speech.Speaking and then not Hostkit.Speech.Failed, "stopped");
-         Assert (Hostkit.Speech.Speak ("30") and then Hostkit.Speech.Speak ("0.1"), "a text replaced");
+         Assert (Hostkit.Speech.Speak ("30") and then Hostkit.Speech.Speak ("0.1", Rate => 150), "a text replaced");
          for Tick in 1 .. 200 loop
             exit when not Hostkit.Speech.Speaking;
             delay 0.05;

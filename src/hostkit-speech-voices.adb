@@ -1,4 +1,5 @@
 with Ada.Characters.Handling;
+with Ada.Numerics.Long_Elementary_Functions;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 
@@ -62,7 +63,22 @@ package body Hostkit.Speech.Voices is
       return To_String (if Length (Same_Region) > 0 then Same_Region else Same_Language);
    end Mac_Voice;
 
-   function Sapi_Markup (Text : String; Language_Id : Natural) return String is
+   function Sapi_Steps (Rate : Speech_Rate) return Integer is
+     (Integer (Long_Float'Rounding
+        (10.0 * Ada.Numerics.Long_Elementary_Functions.Log (Long_Float (Rate) / 100.0)
+         / Ada.Numerics.Long_Elementary_Functions.Log (3.0))));
+
+   function Dispatcher_Rate (Rate : Speech_Rate) return Integer is
+     (if Rate >= 100 then Rate - 100 else 2 * (Rate - 100));
+
+   function Say_Rate (Rate : Speech_Rate) return Positive is (175 * Rate / 100);
+
+   function Sapi_Markup (Text : String; Language_Id : Natural; Rate : Speech_Rate := 100) return String is
+      Steps : constant Integer := Sapi_Steps (Rate);
+      function Paced (Inner : String) return String is
+        (if Steps = 0 then Inner
+         else "<rate absspeed=""" & Ada.Strings.Fixed.Trim (Steps'Image, Ada.Strings.Left) & """>" & Inner
+              & "</rate>");
       Digits_Of : constant String := "0123456789abcdef";
       function Hex (Value : Natural) return String is
         (if Value < 16 then [Digits_Of (Value + 1)] else Hex (Value / 16) & Digits_Of (Value mod 16 + 1));
@@ -77,9 +93,9 @@ package body Hostkit.Speech.Voices is
          end case;
       end loop;
       if Language_Id = 0 then
-         return To_String (Escaped);
+         return Paced (To_String (Escaped));
       end if;
-      return "<voice required=""Language=" & Hex (Language_Id) & """>" & To_String (Escaped) & "</voice>";
+      return Paced ("<voice required=""Language=" & Hex (Language_Id) & """>" & To_String (Escaped) & "</voice>");
    end Sapi_Markup;
 
 end Hostkit.Speech.Voices;

@@ -17,6 +17,10 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Speech.Speak` takes a speed.** `Rate`, 50 to 200 % of the voice's own, is asked of
+  spd-say as `-r` (-100 to 100), of say as `-r` in words a minute and of SAPI as `<rate absspeed>`
+  markup; at 100 nothing is added. `Hostkit.Speech.Voices` maps it, so every host tests the mapping.
+
 - **`Hostkit.Audio_Output`: sound out, with how much has been heard.** Interleaved signed
   16-bit samples at any rate from 8 to 192 kHz and up to 8 channels go to the default output,
   and `Played` says how many frames the listener has heard, so a picture can follow the sound.
