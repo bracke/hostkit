@@ -777,6 +777,12 @@ package body Hostkit.Fs is
       return Move_Unsupported;
    end Move_Without_Native_No_Replace;
 
+   --  MoveFileExW with flags zero already refuses replacement and copying.
+   function Move_Exclusive (Source, Target : String) return Boolean is
+     (Source /= "" and then Target /= "" and then
+        (for all C of Source => C /= ASCII.NUL) and then (for all C of Target => C /= ASCII.NUL)
+        and then Move_No_Replace_Outcome (Source, Target) = Moved);
+
    function Move_No_Replace_Outcome
      (Source : String;
       Target : String)

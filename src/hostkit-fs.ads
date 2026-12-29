@@ -311,12 +311,20 @@ package Hostkit.Fs is
       Target : String)
       return Boolean;
 
-   --  Move Source to Target atomically without replacing an existing entry.
+   --  One native, same-filesystem move that refuses any existing entry.
    --  Linux uses renameat2(RENAME_NOREPLACE), macOS renamex_np(RENAME_EXCL),
-   --  and Windows MoveFileExW without replacement. Unsupported hosts refuse.
+   --  and Windows MoveFileExW without replacement. Refuse when unavailable.
+   --  @param Source Existing entry to move, including a symbolic link.
+   --  @param Target Name to claim without a separate existence check.
+   --  @return True only if the host performed the exclusive rename.
+   function Move_Exclusive (Source, Target : String) return Boolean;
+
+   --  Move Source to Target, allowing compatibility fallbacks on filesystems
+   --  without an exclusive rename. Use Move_Exclusive when a concurrent
+   --  creator must always win over a check followed by a plain rename.
    --  @param Source Entry to move, including symbolic links.
    --  @param Target New pathname, which must not exist.
-   --  @return True only when Source moved and Target was previously absent.
+   --  @return True on successful move.
    function Move_No_Replace (Source : String; Target : String) return Boolean;
 
    --  Why a no-replace move did or did not happen. Only Move_Cross_Device and

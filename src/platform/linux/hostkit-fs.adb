@@ -327,6 +327,9 @@ package body Hostkit.Fs is
    --  and EOPNOTSUPP.
    function Lacks_No_Replace_Rename (Error : Integer) return Boolean is (Error in 22 | 38 | 95);
 
+   --  Require renameat2 with RENAME_NOREPLACE, including on network mounts.
+   function Move_Exclusive (Source, Target : String) return Boolean is separate;
+
    function Move_No_Replace_Outcome
      (Source : String;
       Target : String)

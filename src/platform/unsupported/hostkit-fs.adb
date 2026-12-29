@@ -200,6 +200,13 @@ package body Hostkit.Fs is
       return Move_Unsupported;
    end Move_Without_Native_No_Replace;
 
+   --  No native exclusive rename on this host.
+   function Move_Exclusive (Source, Target : String) return Boolean is
+      pragma Unreferenced (Source, Target);
+   begin
+      return False;
+   end Move_Exclusive;
+
    function Move_No_Replace_Outcome
      (Source : String;
       Target : String)

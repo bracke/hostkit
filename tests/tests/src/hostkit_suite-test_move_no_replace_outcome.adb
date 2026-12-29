@@ -28,6 +28,11 @@ begin
       Assert
         (Ada.Directories.Exists (Target) and then not Ada.Directories.Exists (Source),
          "the moved entry is at the target only");
+      Assert (not Hostkit.Fs.Move_Exclusive (Target, Taken), "exclusive rename refuses a collision");
+      Assert (not Hostkit.Fs.Move_Exclusive (Target, Source & ASCII.NUL & "tail"), "reject a truncated name");
+      Assert (Hostkit.Fs.Move_Exclusive (Source => Target, Target => Source), "exclusive rename");
+      Assert (not Hostkit.Fs.Move_Exclusive (Target, Absent), "refuse a missing source");
+      Assert (Ada.Directories.Exists (Source) and then Ada.Directories.Exists (Taken), "both entries retained");
    exception
       when others =>
          Delete_Tree_If_Present (Root);

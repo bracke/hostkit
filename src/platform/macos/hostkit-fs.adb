@@ -397,6 +397,9 @@ package body Hostkit.Fs is
    --  and ENOSYS.
    function Lacks_No_Replace_Rename (Error : Integer) return Boolean is (Error in 22 | 45 | 78);
 
+   --  Require renamex_np with RENAME_EXCL, including on network mounts.
+   function Move_Exclusive (Source, Target : String) return Boolean is separate;
+
    function Move_No_Replace_Outcome
      (Source : String;
       Target : String)
