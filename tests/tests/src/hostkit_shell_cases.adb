@@ -25,6 +25,7 @@ with Hostkit.Pty;
 with Hostkit.Shell_Icons;
 with Hostkit.Host;
 with Hostkit.Image_Clipboard;
+with Hostkit.Rich_Clipboard;
 with Hostkit.Sound;
 with Hostkit.Speech;
 with Hostkit.Speech.Voices;
@@ -157,6 +158,10 @@ package body Hostkit_Shell_Cases is
    is separate;
 
    procedure Test_Speech_And_The_Image_Clipboard_Are_Windows_Only
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
+   procedure Test_Formatted_Text_Goes_On_The_Clipboard
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
@@ -724,6 +729,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_Speech_And_The_Image_Clipboard_Are_Windows_Only'Access,
          "speech on every host, its program stood in for; the image clipboard on Windows only");
+      Register_Routine
+        (T, Test_Formatted_Text_Goes_On_The_Clipboard'Access,
+         "rich clipboard : CF_HTML offsets on every host; HTML on Windows' clipboard, Linux refuses");
       Register_Routine
         (T, Test_Sound_Is_Windows_Only'Access, "sound : Windows plays WAV files in process, other hosts refuse");
       Register_Routine
