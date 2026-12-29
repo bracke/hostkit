@@ -15,6 +15,9 @@ begin
    Out_Put.Write (Item, Quiet, Result, Reason);
    Assert (Result = Out_Put.Failed and then not Out_Put.Is_Open (Item) and then Out_Put.Played (Item) = 0,
            "a closed device took samples");
+   Out_Put.Open (Item, 48_000, 2, "hostkit tests", Result, Reason, "bad" & ASCII.NUL & "name");
+   Assert (Result in Out_Put.Refused | Out_Put.Unsupported and then not Out_Put.Is_Open (Item),
+           "invalid sink must not select the default");
    Out_Put.Open (Item, 48_000, 2, "hostkit tests", Result, Reason);
    if Result /= Out_Put.Done then
       --  A CI runner has no sound server: a refusal that says why is the answer.

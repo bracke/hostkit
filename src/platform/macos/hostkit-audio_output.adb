@@ -68,6 +68,7 @@ package body Hostkit.Audio_Output is
 
    --  A queue's state, on the heap: the callback is given its address.
    type State is record
+      Sink       : Unbounded_String;
       Queue      : aliased System.Address := System.Null_Address;
       Held       : Buffer_List := [others => System.Null_Address];
       Busy       : Busy_List := [others => False];
@@ -193,6 +194,103 @@ package body Hostkit.Audio_Output is
       end loop;
    end On_Played;
 
+   --  Core Audio enumerates transient object numbers. Persist the device UID instead.
+   subtype U32 is Interfaces.Unsigned_32;
+   type Property is record
+      Selector, Scope, Element : U32;
+   end record with Convention => C;
+   Global : constant U32 := 16#676C6F62#;
+   function Read_Value
+     (Id : U32; Key : access constant Property; Qualifier_Size : U32; Qualifier : System.Address;
+      Size : access U32; Data : System.Address) return Interfaces.Integer_32
+     with Import, Convention => C, External_Name => "AudioObjectGetPropertyData";
+   function Read_Size
+     (Id : U32; Key : access constant Property; Qualifier_Size : U32; Qualifier : System.Address;
+      Size : access U32) return Interfaces.Integer_32
+     with Import, Convention => C, External_Name => "AudioObjectGetPropertyDataSize";
+   function Set_Output
+     (Queue : System.Address; Key : U32; Data : System.Address; Size : U32) return Interfaces.Integer_32
+     with Import, Convention => C, External_Name => "AudioQueueSetProperty";
+   function To_UTF8
+     (Value : System.Address; Target : System.Address; Length : C.long; Encoding : U32) return Interfaces.Unsigned_8
+     with Import, Convention => C, External_Name => "CFStringGetCString";
+   procedure Release (Value : System.Address)
+     with Import, Convention => C, External_Name => "CFRelease";
+
+   --  'dev#', 'stm#' in output scope and 'uid '.
+   function Enumerate (List : out String_Vectors.Vector; Queue : System.Address; Wanted : String)
+                       return Interfaces.Integer_32 is
+      use type Interfaces.Unsigned_8;
+      All_Devices : aliased constant Property := (16#64657623#, Global, 0);
+      Outputs : aliased constant Property := (16#73746D23#, 16#6F757470#, 0);
+      UID : aliased constant Property := (16#75696420#, Global, 0);
+      Ids : array (1 .. 256) of U32 := [others => 0];
+      Size : aliased U32 := Ids'Size / 8;
+      Bytes : aliased U32 := 0;
+      Value : aliased System.Address := System.Null_Address;
+      Buffer : String (1 .. 1_024);
+      Hex : constant String := "0123456789abcdef";
+      function Identifier return String is
+         Name : Unbounded_String := To_Unbounded_String ("core.");
+      begin
+         if To_UTF8 (Value, Buffer'Address, Buffer'Length, 16#08000100#) = 0 then
+            return "";
+         end if;
+         for Ch of Buffer loop
+            exit when Ch = ASCII.NUL;
+            if Ch in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '.' | '-' then
+               Append (Name, Ch);
+            else
+               Append (Name, '_' & Hex (1 + Character'Pos (Ch) / 16) & Hex (1 + Character'Pos (Ch) mod 16));
+            end if;
+            if Length (Name) > 255 then
+               return "";
+            end if;
+         end loop;
+         return To_String (Name);
+      end Identifier;
+   begin
+      List.Clear;
+      if Read_Value (1, All_Devices'Access, 0, System.Null_Address, Size'Access, Ids'Address) /= 0 then
+         return -1;
+      end if;
+      for I in 1 .. Natural'Min (Ids'Length, Natural (Size / 4)) loop
+         if Read_Size (Ids (I), Outputs'Access, 0, System.Null_Address, Bytes'Access) = 0 and then Bytes > 0 then
+            Bytes := System.Address'Size / 8;
+            Value := System.Null_Address;
+            if Read_Value (Ids (I), UID'Access, 0, System.Null_Address, Bytes'Access, Value'Address) = 0
+              and then Value /= System.Null_Address
+            then
+               declare
+                  Name : constant String := Identifier;
+                  Code : Interfaces.Integer_32;
+               begin
+                  if Name /= "" and Name = Wanted then
+                     Code := Set_Output (Queue, 16#61716364#, Value'Address, System.Address'Size / 8);
+                     Release (Value);
+                     return Code;
+                  end if;
+                  Release (Value);
+                  if Name /= "" then
+                     List.Append (To_Unbounded_String (Name));
+                  end if;
+               end;
+            end if;
+         end if;
+         exit when List.Last_Index = 64;
+      end loop;
+      return (if Wanted = "" then 0 else -1);
+   end Enumerate;
+
+   function Devices return String_Vectors.Vector is
+      List : String_Vectors.Vector;
+   begin
+      if Enumerate (List, System.Null_Address, "") /= 0 then
+         List.Clear;
+      end if;
+      return List;
+   end Devices;
+
    function Is_Supported return Boolean is
    begin
       Library.Ensure;
@@ -218,6 +316,16 @@ package body Hostkit.Audio_Output is
          Held.Queue := System.Null_Address;
          return Code;
       end if;
+      if Length (Held.Sink) > 0 then
+         declare
+            List : String_Vectors.Vector;
+         begin
+            Code := Enumerate (List, Held.Queue, To_String (Held.Sink));
+            if Code /= 0 then
+               return Code;
+            end if;
+         end;
+      end if;
       for I in Held.Held'Range loop
          declare
             Buffer : aliased System.Address := System.Null_Address;
@@ -236,13 +344,19 @@ package body Hostkit.Audio_Output is
       Channels : Channel_Count;
       Name     : String;
       Result   : out Outcome;
-      Reason   : out Unbounded_String)
+      Reason   : out Unbounded_String;
+      Device_Id : String := "")
    is
       pragma Unreferenced (Name);
       Held : State_Access;
       Code : Interfaces.Integer_32;
    begin
       Close (Item);
+      if Device_Id'Length > 255 then
+         Result := Unsupported;
+         Reason := To_Unbounded_String ("audio device ID too long");
+         return;
+      end if;
       Result := Done;
       Reason := Null_Unbounded_String;
       if not Is_Supported then
@@ -251,6 +365,7 @@ package body Hostkit.Audio_Output is
          return;
       end if;
       Held := new State;
+      Held.Sink := To_Unbounded_String (Device_Id);
       Held.Rate := Rate;
       Held.Channels := Channels;
       Held.Room := Interfaces.Unsigned_32 (Rate / 50 * Channels * 2);

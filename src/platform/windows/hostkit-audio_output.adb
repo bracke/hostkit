@@ -127,6 +127,61 @@ package body Hostkit.Audio_Output is
 
    Header_Size : constant C.unsigned := Wave_Header'Size / 8;
 
+   --  Query the endpoint interface, since waveOut numbers can change after a hotplug.
+   function Message (Device : C.size_t; Code : C.unsigned; Data : System.Address; Size : C.size_t) return C.unsigned
+     with Import, Convention => Stdcall, External_Name => "waveOutMessage";
+   function Caps (Device : C.size_t; Data : System.Address; Size : C.unsigned) return C.unsigned
+     with Import, Convention => Stdcall, External_Name => "waveOutGetDevCapsW";
+
+   function Identifier (Index : C.unsigned) return String is
+      use type Interfaces.Unsigned_16;
+      subtype Word is Interfaces.Unsigned_16;
+      Id : constant C.size_t := C.size_t (Index);
+      Path : array (1 .. 2_048) of Word := [others => 0];
+      --  WAVEOUTCAPSW holds 32 UTF-16 units at byte offset 8.
+      Info : array (1 .. 42) of Word := [others => 0];
+      Name : Unbounded_String := To_Unbounded_String ("wave.");
+      Hash : Interfaces.Unsigned_64 := 14_695_981_039_346_656_037;
+      Size : aliased Interfaces.Unsigned_32 := 0;
+      Hex : constant String := "0123456789abcdef";
+   begin
+      if Message (Id, 16#080D#, Size'Address, 0) /= 0 or else Size not in 4 .. 4_096
+        or else Message (Id, 16#080C#, Path'Address, C.size_t (Size)) /= 0 or else Path (1) = 0
+        or else Caps (Id, Info'Address, 84) /= 0
+      then
+         return "";
+      end if;
+      for I in 5 .. 36 loop
+         exit when Info (I) = 0;
+         Append (Name, (if Info (I) in 48 .. 57 | 65 .. 90 | 97 .. 122 then Character'Val (Info (I)) else '_'));
+      end loop;
+      for Code of Path loop
+         exit when Code = 0;
+         Hash := (Hash xor Interfaces.Unsigned_64 (Code)) * 1_099_511_628_211;
+      end loop;
+      Append (Name, '.');
+      for J in 1 .. 16 loop
+         Append (Name, Hex (1 + Natural (Hash mod 16)));
+         Hash := Hash / 16;
+      end loop;
+      return To_String (Name);
+   end Identifier;
+
+   function Devices return String_Vectors.Vector is
+      List : String_Vectors.Vector;
+   begin
+      for I in 1 .. C.unsigned'Min (Wave_Out_Count, 64) loop
+         declare
+            Name : constant String := Identifier (I - 1);
+         begin
+            if Name /= "" then
+               List.Append (To_Unbounded_String (Name));
+            end if;
+         end;
+      end loop;
+      return List;
+   end Devices;
+
    function Is_Supported return Boolean is (Wave_Out_Count > 0);
 
    procedure Open
@@ -135,7 +190,8 @@ package body Hostkit.Audio_Output is
       Channels : Channel_Count;
       Name     : String;
       Result   : out Outcome;
-      Reason   : out Unbounded_String)
+      Reason   : out Unbounded_String;
+      Device_Id : String := "")
    is
       pragma Unreferenced (Name);
       Frame  : constant Interfaces.Unsigned_32 := Interfaces.Unsigned_32 (Channels * 2);
@@ -145,8 +201,22 @@ package body Hostkit.Audio_Output is
          others => <>);
       Held   : State_Access;
       Code   : C.unsigned;
+      Endpoint : C.unsigned := Wave_Mapper;
    begin
       Close (Item);
+      if Device_Id /= "" then
+         for I in 1 .. C.unsigned'Min (Wave_Out_Count, 64) loop
+            if Identifier (I - 1) = Device_Id then
+               Endpoint := I - 1;
+               exit;
+            end if;
+         end loop;
+         if Endpoint = Wave_Mapper then
+            Result := Refused;
+            Reason := To_Unbounded_String ("audio endpoint unavailable");
+            return;
+         end if;
+      end if;
       Result := Done;
       Reason := Null_Unbounded_String;
       if not Is_Supported then
@@ -156,7 +226,7 @@ package body Hostkit.Audio_Output is
       end if;
       Held := new State;
       Held.Channels := Channels;
-      Code := Wave_Out_Open (Held.Handle'Access, Wave_Mapper, Format'Access, System.Null_Address,
+      Code := Wave_Out_Open (Held.Handle'Access, Endpoint, Format'Access, System.Null_Address,
                              System.Null_Address, 0);
       if Code /= 0 then
          Free (Held);

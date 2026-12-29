@@ -71,9 +71,13 @@ package Hostkit.Audio_Output is
    --  @return True when an Open can succeed.
    function Is_Supported return Boolean;
 
+   --  Enumerate local playback destinations supported by named Open.
+   --  @return Up to 64 server IDs. Empty if enumeration is unavailable or failed.
+   function Devices return String_Vectors.Vector;
+
    type Device is limited private;
 
-   --  Open the default output.
+   --  Open the default output or an explicitly named local sink.
    --
    --  @param Item The device; closed first.
    --  @param Rate Frames a second.
@@ -82,13 +86,16 @@ package Hostkit.Audio_Output is
    --    program's name.
    --  @param Result Done, Unsupported or Refused.
    --  @param Reason Why not, in the server's words; empty when Done.
+   --  @param Device_Id Empty for system default. Otherwise use a local ID from Devices.
+   --    Other hosts refuse nonempty names with Unsupported.
    procedure Open
      (Item     : in out Device;
       Rate     : Sample_Rate;
       Channels : Channel_Count;
       Name     : String;
       Result   : out Outcome;
-      Reason   : out Ada.Strings.Unbounded.Unbounded_String);
+      Reason   : out Ada.Strings.Unbounded.Unbounded_String;
+      Device_Id : String := "");
 
    --  Hand samples to the host, waiting while it holds as much as it keeps
    --  queued.

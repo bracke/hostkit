@@ -97,6 +97,32 @@ package body Hostkit.Audio_Output is
    type Error_Text_Function is access function (Error : C.int) return C.Strings.chars_ptr
      with Convention => C;
 
+   type Mainloop_New_Function is access function return System.Address with Convention => C;
+   type Address_Of_Function is access function (Item : System.Address) return System.Address with Convention => C;
+   type Context_New_Function is access function
+     (Api : System.Address; Name : C.Strings.chars_ptr) return System.Address with Convention => C;
+   type Connect_Function is access function
+     (Context : System.Address; Server : C.Strings.chars_ptr; Flags : C.int; Spawn : System.Address) return C.int
+     with Convention => C;
+   type State_Function is access function (Item : System.Address) return C.int with Convention => C;
+   type Iterate_Function is access function
+     (Loop_Item : System.Address; Block : C.int; Result : System.Address) return C.int with Convention => C;
+   type Sink_Callback is access procedure
+     (Context : System.Address; Info : System.Address; Last : C.int; User : System.Address) with Convention => C;
+   type List_Sinks_Function is access function
+     (Context : System.Address; Callback : Sink_Callback; User : System.Address)
+      return System.Address with Convention => C;
+   type Release_Function is access procedure (Item : System.Address) with Convention => C;
+
+   function To_Mainloop_New is new Ada.Unchecked_Conversion (System.Address, Mainloop_New_Function);
+   function To_Address_Of is new Ada.Unchecked_Conversion (System.Address, Address_Of_Function);
+   function To_Context_New is new Ada.Unchecked_Conversion (System.Address, Context_New_Function);
+   function To_Connect is new Ada.Unchecked_Conversion (System.Address, Connect_Function);
+   function To_Pulse_State is new Ada.Unchecked_Conversion (System.Address, State_Function);
+   function To_Iterate is new Ada.Unchecked_Conversion (System.Address, Iterate_Function);
+   function To_List_Sinks is new Ada.Unchecked_Conversion (System.Address, List_Sinks_Function);
+   function To_Release is new Ada.Unchecked_Conversion (System.Address, Release_Function);
+
    function To_New is new Ada.Unchecked_Conversion (System.Address, New_Function);
    function To_Write is new Ada.Unchecked_Conversion (System.Address, Write_Function);
    function To_Latency is new Ada.Unchecked_Conversion (System.Address, Latency_Function);
@@ -112,6 +138,19 @@ package body Hostkit.Audio_Output is
       Tried : Boolean := False;
       Ready : Boolean := False;
    end Library;
+
+   Mainloop_New : Mainloop_New_Function;
+   Mainloop_Api : Address_Of_Function;
+   Mainloop_Iterate : Iterate_Function;
+   Mainloop_Free : Release_Function;
+   Context_New : Context_New_Function;
+   Context_Connect : Connect_Function;
+   Context_State : State_Function;
+   Context_Disconnect, Context_Release : Release_Function;
+   Get_Sinks : List_Sinks_Function;
+   Operation_State : State_Function;
+   Operation_Release : Release_Function;
+   Introspects : Boolean := False;
 
    Simple_New     : New_Function;
    Simple_Write   : Write_Function;
@@ -169,6 +208,31 @@ package body Hostkit.Audio_Output is
             Simple_Drain := To_Flush (Found (7));
             Ready := True;
          end;
+         declare
+            Found : constant array (1 .. 12) of System.Address :=
+              [Symbol (Pulse, "pa_mainloop_new"), Symbol (Pulse, "pa_mainloop_get_api"),
+               Symbol (Pulse, "pa_mainloop_iterate"), Symbol (Pulse, "pa_mainloop_free"),
+               Symbol (Pulse, "pa_context_new"), Symbol (Pulse, "pa_context_connect"),
+               Symbol (Pulse, "pa_context_get_state"), Symbol (Pulse, "pa_context_disconnect"),
+               Symbol (Pulse, "pa_context_unref"), Symbol (Pulse, "pa_context_get_sink_info_list"),
+               Symbol (Pulse, "pa_operation_get_state"), Symbol (Pulse, "pa_operation_unref")];
+         begin
+            if (for all A of Found => A /= System.Null_Address) then
+               Mainloop_New := To_Mainloop_New (Found (1));
+               Mainloop_Api := To_Address_Of (Found (2));
+               Mainloop_Iterate := To_Iterate (Found (3));
+               Mainloop_Free := To_Release (Found (4));
+               Context_New := To_Context_New (Found (5));
+               Context_Connect := To_Connect (Found (6));
+               Context_State := To_Pulse_State (Found (7));
+               Context_Disconnect := To_Release (Found (8));
+               Context_Release := To_Release (Found (9));
+               Get_Sinks := To_List_Sinks (Found (10));
+               Operation_State := To_Pulse_State (Found (11));
+               Operation_Release := To_Release (Found (12));
+               Introspects := True;
+            end if;
+         end;
       end Ensure;
 
       function Found return Boolean is (Ready);
@@ -201,13 +265,123 @@ package body Hostkit.Audio_Output is
       return (if C.Strings."=" (Text, C.Strings.Null_Ptr) then "error" & Code'Image else C.Strings.Value (Text));
    end Server_Reason;
 
+   --  The first field of pa_sink_info is the unique sink name.
+   type Sink_Prefix is record
+      Name : C.Strings.chars_ptr;
+   end record with Convention => C;
+   type Sink_Access is access all Sink_Prefix;
+   function As_Sink is new Ada.Unchecked_Conversion (System.Address, Sink_Access);
+
+   type Lookup is record
+      Names : String_Vectors.Vector;
+      Finished, Failed : Boolean := False;
+   end record;
+   type Lookup_Access is access all Lookup;
+   function To_Lookup is new Ada.Unchecked_Conversion (System.Address, Lookup_Access);
+
+   procedure On_Sink (Context : System.Address; Info : System.Address; Last : C.int; User : System.Address)
+     with Convention => C;
+
+   procedure On_Sink (Context : System.Address; Info : System.Address; Last : C.int; User : System.Address) is
+      pragma Unreferenced (Context);
+      Answer : constant Lookup_Access := To_Lookup (User);
+   begin
+      if Last /= 0 then
+         Answer.Finished := Last > 0;
+      elsif Info /= System.Null_Address and then Answer.Names.Last_Index < 64 then
+         declare
+            Name : constant C.Strings.chars_ptr := As_Sink (Info).Name;
+         begin
+            if not C.Strings."=" (Name, C.Strings.Null_Ptr) then
+               declare
+                  Id : constant String := C.Strings.Value (Name, 256);
+               begin
+                  if Id'Length in 1 .. 255 then
+                     Answer.Names.Append (To_Unbounded_String (Id));
+                  end if;
+               end;
+            end if;
+         end;
+      end if;
+   exception
+      when others =>
+         --  Never unwind an Ada exception through the C event pump.
+         Answer.Failed := True;
+   end On_Sink;
+
+   --  The context's ready, failed and terminated states, and an
+   --  operation's running one.
+   Context_Ready  : constant C.int := 4;
+   Context_Failed : constant C.int := 5;
+   Context_Ended  : constant C.int := 6;
+   Operation_Running : constant C.int := 0;
+
+   function Devices return String_Vectors.Vector is
+      Answer  : aliased Lookup;
+      Main    : System.Address;
+      Context : System.Address := System.Null_Address;
+      Text    : C.Strings.chars_ptr := C.Strings.New_String ("Hostkit");
+      Tries   : Natural := 250;
+   begin
+      Library.Ensure;
+      if not Library.Found or else not Introspects then
+         C.Strings.Free (Text);
+         return String_Vectors.Empty_Vector;
+      end if;
+      Main := Mainloop_New.all;
+      if Main /= System.Null_Address then
+         Context := Context_New (Mainloop_Api (Main), Text);
+      end if;
+      if Context /= System.Null_Address
+        and then Context_Connect (Context, C.Strings.Null_Ptr, 0, System.Null_Address) >= 0
+      then
+         while Tries > 0 and then Context_State (Context) not in Context_Ready | Context_Failed | Context_Ended loop
+            if Mainloop_Iterate (Main, 0, System.Null_Address) < 0 then
+               exit;
+            end if;
+            delay 0.001;
+            Tries := Tries - 1;
+         end loop;
+         if Context_State (Context) = Context_Ready then
+            declare
+               Operation : constant System.Address :=
+                 Get_Sinks (Context, On_Sink'Access, Answer'Address);
+            begin
+               if Operation /= System.Null_Address then
+                  while Tries > 0 and then not Answer.Finished and then not Answer.Failed
+                    and then Operation_State (Operation) = Operation_Running
+                  loop
+                     exit when Mainloop_Iterate (Main, 0, System.Null_Address) < 0;
+                     delay 0.001;
+                     Tries := Tries - 1;
+                  end loop;
+                  Operation_Release (Operation);
+               end if;
+            end;
+         end if;
+         Context_Disconnect (Context);
+      end if;
+      if Context /= System.Null_Address then
+         Context_Release (Context);
+      end if;
+      if Main /= System.Null_Address then
+         Mainloop_Free (Main);
+      end if;
+      C.Strings.Free (Text);
+      if Answer.Finished and then not Answer.Failed then
+         return Answer.Names;
+      end if;
+      return String_Vectors.Empty_Vector;
+   end Devices;
+
    procedure Open
      (Item     : in out Device;
       Rate     : Sample_Rate;
       Channels : Channel_Count;
       Name     : String;
       Result   : out Outcome;
-      Reason   : out Unbounded_String)
+      Reason   : out Unbounded_String;
+      Device_Id : String := "")
    is
       Frame      : constant Interfaces.Unsigned_32 := Interfaces.Unsigned_32 (Channels * 2);
       Spec       : aliased constant Sample_Spec :=
@@ -218,17 +392,28 @@ package body Hostkit.Audio_Output is
       Error      : aliased C.int := 0;
       Program    : C.Strings.chars_ptr := C.Strings.New_String (if Name = "" then "hostkit" else Name);
       Stream     : C.Strings.chars_ptr := C.Strings.New_String ("playback");
+      Sink       : C.Strings.chars_ptr := C.Strings.Null_Ptr;
       Opened     : System.Address;
    begin
       Close (Item);
       Result := Done;
       Reason := Null_Unbounded_String;
-      if not Is_Supported then
+      if Device_Id'Length > 255 or else (for some Ch of Device_Id => Ch < ' ') then
+         Result := Refused;
+         Reason := To_Unbounded_String ("invalid sink name");
+      elsif not Is_Supported then
          Result := Unsupported;
          Reason := To_Unbounded_String ("libpulse-simple is not installed");
+      elsif Device_Id /= "" and then not Devices.Contains (To_Unbounded_String (Device_Id)) then
+         --  PipeWire can redirect a nonexistent name to the default output.
+         Result := Refused;
+         Reason := To_Unbounded_String ("output sink not found");
       else
+         if Device_Id /= "" then
+            Sink := C.Strings.New_String (Device_Id);
+         end if;
          Opened := Simple_New
-           (C.Strings.Null_Ptr, Program, Playback_Direction, C.Strings.Null_Ptr, Stream, Spec'Access,
+           (C.Strings.Null_Ptr, Program, Playback_Direction, Sink, Stream, Spec'Access,
             System.Null_Address, Attributes'Access, Error'Access);
          if Opened = System.Null_Address then
             Result := Refused;
@@ -237,6 +422,7 @@ package body Hostkit.Audio_Output is
             Item.Stream := To_Address (new State'(Stream => Opened, Rate => Rate, Channels => Channels, others => <>));
          end if;
       end if;
+      C.Strings.Free (Sink);
       C.Strings.Free (Program);
       C.Strings.Free (Stream);
    end Open;

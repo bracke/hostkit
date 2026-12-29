@@ -4,6 +4,9 @@ package body Hostkit.Audio_Output is
 
    use Ada.Strings.Unbounded;
 
+   --  The current backend supports only the system default.
+   function Devices return String_Vectors.Vector is (String_Vectors.Empty_Vector);
+
    function Is_Supported return Boolean is (False);
 
    procedure Open
@@ -12,9 +15,10 @@ package body Hostkit.Audio_Output is
       Channels : Channel_Count;
       Name     : String;
       Result   : out Outcome;
-      Reason   : out Unbounded_String)
+      Reason   : out Unbounded_String;
+      Device_Id : String := "")
    is
-      pragma Unreferenced (Rate, Channels, Name);
+      pragma Unreferenced (Rate, Channels, Name, Device_Id);
    begin
       Item.Stream := System.Null_Address;
       Result := Unsupported;

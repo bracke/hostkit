@@ -61,7 +61,8 @@ project Hostkit is
          --  through objc_msgSend), CoreFoundation for the host locale
          --  (CFLocaleCopyCurrent). Inherited for the same reason as shell32 above.
          --  One word each, so that no tool on the way can part a framework from its option.
-         System_Libraries := ("-Wl,-framework,Foundation", "-Wl,-framework,CoreFoundation", "-lobjc");
+         System_Libraries := ("-Wl,-framework,Foundation", "-Wl,-framework,CoreFoundation", "-lobjc",
+                              "-Wl,-framework,CoreAudio", "-Wl,-framework,AudioToolbox");
       when others =>
          null;
    end case;
