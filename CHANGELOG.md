@@ -17,6 +17,11 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.App_Tasks`: an icon for each task, and lines between the lists on KDE.** `App_Task`
+  has an `Icon`, a name in the desktop's icon theme, written to the task's action on Linux.
+  Where `XDG_CURRENT_DESKTOP` names KDE, `_SEPARATOR_` goes before each list, which its taskbar
+  draws as a line; other desktops would show it as an action without a name and get none.
+
 - **`Hostkit.Speech.Speak` takes a speed.** `Rate`, 50 to 200 % of the voice's own, is asked of
   spd-say as `-r` (-100 to 100), of say as `-r` in words a minute and of SAPI as `<rate absspeed>`
   markup; at 100 nothing is added. `Hostkit.Speech.Voices` maps it, so every host tests the mapping.

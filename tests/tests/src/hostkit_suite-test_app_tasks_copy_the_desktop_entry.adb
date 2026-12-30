@@ -51,6 +51,9 @@ begin
       Old_Dirs    : constant String :=
         (if Ada.Environment_Variables.Exists ("XDG_DATA_DIRS") then Ada.Environment_Variables.Value ("XDG_DATA_DIRS")
          else "");
+      Desktop     : constant String := "XDG_CURRENT_DESKTOP";
+      Old_Desktop : constant String :=
+        (if Ada.Environment_Variables.Exists (Desktop) then Ada.Environment_Variables.Value (Desktop) else "");
       use type Hostkit.App_Tasks.Publication;
       Status      : Hostkit.App_Tasks.Publication;
       Places      : Hostkit.App_Tasks.Task_Vectors.Vector;
@@ -69,11 +72,17 @@ begin
          else
             Ada.Environment_Variables.Set ("XDG_DATA_DIRS", Old_Dirs);
          end if;
+         if Old_Desktop = "" then
+            Ada.Environment_Variables.Clear (Desktop);
+         else
+            Ada.Environment_Variables.Set (Desktop, Old_Desktop);
+         end if;
       end Restore;
    begin
       Ada.Directories.Create_Path (Hostkit.Fs.Join (System_Data, "applications"));
       Ada.Environment_Variables.Set ("XDG_DATA_HOME", User_Data);
       Ada.Environment_Variables.Set ("XDG_DATA_DIRS", System_Data);
+      Ada.Environment_Variables.Set (Desktop, "ubuntu:GNOME");
       Write (Hostkit.Fs.Join (Hostkit.Fs.Join (System_Data, "applications"), "demo.desktop"),
              "[Desktop Entry]" & LF & "Type=Application" & LF & "Name=Demo" & LF & "Exec=/opt/demo/bin/demo %F" & LF
              & "Actions=new-window;" & LF & LF & "[Desktop Action new-window]" & LF & "Name=New Window" & LF
@@ -99,6 +108,22 @@ begin
                                  "Locations", Places, "Tracks", Places, "demo.desktop");
       Assert (Status = Hostkit.App_Tasks.Published and then Has (Read (Copy_Path), "recent-2"),
               "both categories published on flat launchers");
+      Assert (Has (Read (Copy_Path), "Actions=new-window;recent-1;recent-2;" & LF)
+                and then not Has (Read (Copy_Path), "Icon="),
+              "without lines on a desktop that draws none, and no icon where none is given");
+      Ada.Environment_Variables.Set (Desktop, "KDE");
+      Places (1).Icon := To_Unbounded_String ("edit-find");
+      Hostkit.App_Tasks.Publish (Status, Hostkit.App_Tasks.Task_Vectors.Empty_Vector,
+                                 "Locations", Places, "Tracks", Places, "demo.desktop");
+      Assert (Has (Read (Copy_Path), "Actions=new-window;_SEPARATOR_;recent-1;_SEPARATOR_;recent-2;" & LF),
+              "KDE's menu has a line before each list");
+      Assert (Has (Read (Copy_Path), "[Desktop Action recent-2]" & LF & "Name=50% done" & LF & "Icon=edit-find" & LF),
+              "a task given an icon shows it");
+      Hostkit.App_Tasks.Publish (Status, Hostkit.App_Tasks.Task_Vectors.Empty_Vector,
+                                 "Locations", Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "Tracks", Places,
+                                 "demo.desktop");
+      Assert (Has (Read (Copy_Path), "Actions=new-window;_SEPARATOR_;recent-1;" & LF),
+              "an empty list has no line of its own");
       Hostkit.App_Tasks.Set (Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "Recent",
                              Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "demo.desktop");
       Assert (not Has (Read (Copy_Path), "recent-1"), "written again, the places it no longer has are gone");

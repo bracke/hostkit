@@ -1,4 +1,5 @@
 with Ada.Directories;
+with Ada.Environment_Variables;
 with Ada.Streams.Stream_IO;
 
 with Hostkit.Desktop_Entries;
@@ -18,6 +19,19 @@ package body Hostkit.App_Tasks is
    LF : constant Character := ASCII.LF;
 
    Marker : constant String := "X-Hostkit-Generated=true";
+
+   --  What KDE lists between two actions to have a line drawn there. Another
+   --  desktop would take it for an action without a name.
+   Separator : constant String := "_SEPARATOR_;";
+
+   --  Whether the desktop is KDE's: XDG_CURRENT_DESKTOP holds its names,
+   --  apart by ":".
+   function Is_Kde return Boolean is
+      Name : constant String := "XDG_CURRENT_DESKTOP";
+   begin
+      return Ada.Environment_Variables.Exists (Name)
+        and then Index (To_Unbounded_String (":" & Ada.Environment_Variables.Value (Name) & ":"), ":KDE:") > 0;
+   end Is_Kde;
 
    --  The places a file may hold: far more than an icon's menu shows.
    Max_File_Bytes : constant := 1024 * 1024;
@@ -93,9 +107,11 @@ package body Hostkit.App_Tasks is
       return To_String (Result);
    end Exec_Argument;
 
-   --  The copy for Shipped's text, with Recent added; "" when Shipped is no
-   --  entry to copy.
-   function Copy_Of (Shipped : String; Recent : Task_Vectors.Vector) return String is
+   --  The copy for Shipped's text, with Recent and Other added; "" when
+   --  Shipped is no entry to copy.
+   function Copy_Of (Shipped : String; Recent, Other : Task_Vectors.Vector) return String is
+      Lines     : constant Boolean := Is_Kde;
+      Count     : Natural := 0;
       Main      : Unbounded_String;
       Groups    : Unbounded_String;
       Actions   : Unbounded_String;
@@ -104,6 +120,31 @@ package body Hostkit.App_Tasks is
       In_Main   : Boolean := False;
       Seen_Main : Boolean := False;
       First     : Positive := Shipped'First;
+
+      --  Items' actions and their groups, numbered on from those before.
+      procedure Add (Items : Task_Vectors.Vector) is
+      begin
+         if Lines and then Length (Actions) > 0 and then not Items.Is_Empty then
+            Append (Actions, Separator);
+         end if;
+         for Item of Items loop
+            declare
+               Command : Unbounded_String := To_Unbounded_String (Exec_Argument (To_String (Program)));
+            begin
+               Count := Count + 1;
+               Append (Actions, "recent-" & Trimmed (Count) & ";");
+               for Argument of Item.Arguments loop
+                  Append (Command, " " & Exec_Argument (To_String (Argument)));
+               end loop;
+               Append (Groups, LF & "[Desktop Action recent-" & Trimmed (Count) & "]" & LF);
+               Append (Groups, "Name=" & Value_Text (To_String (Item.Title)) & LF);
+               if Length (Item.Icon) > 0 then
+                  Append (Groups, "Icon=" & Value_Text (To_String (Item.Icon)) & LF);
+               end if;
+               Append (Groups, "Exec=" & Value_Text (To_String (Command)) & LF);
+            end;
+         end loop;
+      end Add;
    begin
       while First <= Shipped'Last loop
          declare
@@ -155,9 +196,8 @@ package body Hostkit.App_Tasks is
       if Length (Actions) > 0 and then Element (Actions, Length (Actions)) /= ';' then
          Append (Actions, ';');
       end if;
-      for Index in Recent.First_Index .. Recent.Last_Index loop
-         Append (Actions, "recent-" & Trimmed (Index) & ";");
-      end loop;
+      Add (Recent);
+      Add (Other);
       if not Has_Try then
          --  Once the program is gone the desktop passes the copy over.
          Append (Main, "TryExec=" & Value_Text (To_String (Program)) & LF);
@@ -166,19 +206,6 @@ package body Hostkit.App_Tasks is
       if Length (Actions) > 0 then
          Append (Main, "Actions=" & To_String (Actions) & LF);
       end if;
-      for Index in Recent.First_Index .. Recent.Last_Index loop
-         declare
-            Item    : App_Task renames Recent (Index);
-            Command : Unbounded_String := To_Unbounded_String (Exec_Argument (To_String (Program)));
-         begin
-            for Argument of Item.Arguments loop
-               Append (Command, " " & Exec_Argument (To_String (Argument)));
-            end loop;
-            Append (Groups, LF & "[Desktop Action recent-" & Trimmed (Index) & "]" & LF);
-            Append (Groups, "Name=" & Value_Text (To_String (Item.Title)) & LF);
-            Append (Groups, "Exec=" & Value_Text (To_String (Command)) & LF);
-         end;
-      end loop;
       return To_String (Main) & To_String (Groups);
    end Copy_Of;
 
@@ -203,12 +230,10 @@ package body Hostkit.App_Tasks is
       Desktop_Id   : String)
    is
       pragma Unreferenced (Tasks, Recent_Title, Other_Title);
-      Items : Task_Vectors.Vector := Recent;
       Folders : constant String_Vectors.Vector := Hostkit.Desktop_Entries.Application_Folders;
       Shipped : Unbounded_String;
    begin
       Result := Refused;
-      Items.Append (Other);
       if Desktop_Id = "" or else Folders.Is_Empty then
          Result := Not_Installed;
          return;
@@ -231,7 +256,7 @@ package body Hostkit.App_Tasks is
             if Ada.Directories.Exists (Name) and then
               Ada.Strings.Unbounded.Index (To_Unbounded_String (Text_Of (Name)), LF & Marker & LF) /= 0
             then
-               if Items.Is_Empty and then Hostkit.Fs.Delete_File (Name) then
+               if Recent.Is_Empty and then Other.Is_Empty and then Hostkit.Fs.Delete_File (Name) then
                   Result := Published;
                end if;
             else
@@ -244,7 +269,7 @@ package body Hostkit.App_Tasks is
          Folder  : constant String := To_String (Folders.First_Element);
          Target  : constant String := Hostkit.Fs.Join (Folder, Desktop_Id);
          Present : constant String := Text_Of (Target);
-         Copy    : constant String := Copy_Of (To_String (Shipped), Items);
+         Copy    : constant String := Copy_Of (To_String (Shipped), Recent, Other);
       begin
          if Copy = "" then
             return;

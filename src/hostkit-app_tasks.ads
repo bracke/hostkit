@@ -19,11 +19,14 @@ with Ada.Strings.Unbounded;
 package Hostkit.App_Tasks is
 
    --  One task: its title, in the user's language, the arguments the
-   --  program is started with to carry it out, and on Windows the tooltip.
+   --  program is started with to carry it out, on Windows the tooltip, and
+   --  on Linux the name of its icon in the desktop's icon theme ("" for
+   --  none; elsewhere not used).
    type App_Task is record
       Title       : Ada.Strings.Unbounded.Unbounded_String;
       Arguments   : String_Vectors.Vector;
       Description : Ada.Strings.Unbounded.Unbounded_String;
+      Icon        : Ada.Strings.Unbounded.Unbounded_String;
    end record;
 
    package Task_Vectors is new Ada.Containers.Vectors (Positive, App_Task);
@@ -31,7 +34,9 @@ package Hostkit.App_Tasks is
    type Publication is (Published, Not_Installed, Unsupported, Refused);
 
    --  Publish two categories, returning the host outcome. Windows uses named
-   --  categories, the Dock separates sections and Linux flattens the lists.
+   --  categories, the Dock separates sections and Linux flattens the lists,
+   --  each set apart by a line where the desktop is KDE's (its menu alone
+   --  draws one).
    --  @param Result Published only when the host accepted the update.
    --  @param Tasks Static launcher actions.
    --  @param Recent_Title Heading of the first category.
