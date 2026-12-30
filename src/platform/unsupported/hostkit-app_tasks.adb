@@ -8,10 +8,24 @@ package body Hostkit.App_Tasks is
       Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
       Desktop_Id   : String := "")
    is
-      pragma Unreferenced (Tasks, Recent_Title, Recent, Desktop_Id);
+      Outcome : Publication;
    begin
-      null;
+      Publish (Outcome, Tasks, Recent_Title, Recent, "", Task_Vectors.Empty_Vector, Desktop_Id);
    end Set;
+
+   procedure Publish
+     (Result       : out Publication;
+      Tasks        : Task_Vectors.Vector;
+      Recent_Title : String;
+      Recent       : Task_Vectors.Vector;
+      Other_Title  : String;
+      Other        : Task_Vectors.Vector;
+      Desktop_Id   : String)
+   is
+      pragma Unreferenced (Tasks, Recent_Title, Recent, Other_Title, Other, Desktop_Id);
+   begin
+      Result := Unsupported;
+   end Publish;
 
    procedure Take_Chosen (Found : out Boolean; Chosen : out App_Task) is
    begin

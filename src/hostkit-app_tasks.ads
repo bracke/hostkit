@@ -28,6 +28,26 @@ package Hostkit.App_Tasks is
 
    package Task_Vectors is new Ada.Containers.Vectors (Positive, App_Task);
 
+   type Publication is (Published, Not_Installed, Unsupported, Refused);
+
+   --  Publish two categories, returning the host outcome. Windows uses named
+   --  categories, the Dock separates sections and Linux flattens the lists.
+   --  @param Result Published only when the host accepted the update.
+   --  @param Tasks Static launcher actions.
+   --  @param Recent_Title Heading of the first category.
+   --  @param Recent Entries of the first category.
+   --  @param Other_Title Heading of the second category.
+   --  @param Other Entries of the second category.
+   --  @param Desktop_Id Installed desktop filename on Linux.
+   procedure Publish
+     (Result       : out Publication;
+      Tasks        : Task_Vectors.Vector;
+      Recent_Title : String;
+      Recent       : Task_Vectors.Vector;
+      Other_Title  : String;
+      Other        : Task_Vectors.Vector;
+      Desktop_Id   : String);
+
    --  Offer Tasks on the program's icon, and Recent under Recent_Title, in
    --  place of any offered before. Call it on the main thread, once the
    --  windowing library is up (on macOS its application delegate takes the

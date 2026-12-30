@@ -294,9 +294,23 @@ package body Hostkit.App_Tasks is
       Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
       Desktop_Id   : String := "")
    is
+      Outcome : Publication;
+   begin
+      Publish (Outcome, Tasks, Recent_Title, Recent, "", Task_Vectors.Empty_Vector, Desktop_Id);
+   end Set;
+
+   procedure Publish
+     (Result       : out Publication;
+      Tasks        : Task_Vectors.Vector;
+      Recent_Title : String;
+      Recent       : Task_Vectors.Vector;
+      Other_Title  : String;
+      Other        : Task_Vectors.Vector;
+      Desktop_Id   : String)
+   is
       pragma Unreferenced (Desktop_Id);
       Program    : aliased constant Wide_String := Wide_Of (Hostkit.Host.Executable_Path);
-      Heading    : aliased constant Wide_String := Wide_Of (Recent_Title);
+      Accepted   : Boolean := True;
       Initialize : constant HRESULT :=
         Co_Initialize_Ex (System.Null_Address, Coinit_Apartment_Threaded or Coinit_Disable_Ole1dde);
       List       : aliased System.Address := System.Null_Address;
@@ -306,7 +320,22 @@ package body Hostkit.App_Tasks is
       Place_Set  : System.Address := System.Null_Address;
       Places     : System.Address := System.Null_Address;
       Slots      : aliased Interfaces.C.unsigned := 0;
-      Ignored    : HRESULT;
+      procedure Category (Title : String; Items : Task_Vectors.Vector) is
+         Heading : aliased constant Wide_String := Wide_Of (Title);
+      begin
+         if Items.Is_Empty then
+            return;
+         end if;
+         Place_Set := Collection_Of (Program, Items);
+         Places := Array_Of (Place_Set);
+         if Title = "" or else Places = System.Null_Address or else
+           Failed (To_Category (Slot (List, Append_Category_Slot)) (List, Heading'Address, Places))
+         then
+            Accepted := False;
+         end if;
+         Release (Places);
+         Release (Place_Set);
+      end Category;
 
       procedure Finish is
       begin
@@ -323,6 +352,7 @@ package body Hostkit.App_Tasks is
          end if;
       end Finish;
    begin
+      Result := Refused;
       if Program'Length <= 1
         or else Failed
           (Co_Create_Instance (CLSID_Destination_List'Access, System.Null_Address, Clsctx_Inproc_Server,
@@ -335,27 +365,26 @@ package body Hostkit.App_Tasks is
       end if;
       --  The recent list first: the shell shows categories above the tasks.
       --  A list committed with neither takes any offered before away.
-      if not Recent.Is_Empty and then Recent_Title /= "" then
-         Place_Set := Collection_Of (Program, Recent);
-         Places := Array_Of (Place_Set);
-         if Places /= System.Null_Address then
-            Ignored := To_Category (Slot (List, Append_Category_Slot)) (List, Heading'Address, Places);
-         end if;
-      end if;
+      Category (Recent_Title, Recent);
+      Category (Other_Title, Other);
       if not Tasks.Is_Empty then
          Task_Set := Collection_Of (Program, Tasks);
          Task_Items := Array_Of (Task_Set);
-         if Task_Items /= System.Null_Address then
-            Ignored := To_Object (Slot (List, Add_User_Tasks_Slot)) (List, Task_Items);
+         if Task_Items = System.Null_Address or else
+           Failed (To_Object (Slot (List, Add_User_Tasks_Slot)) (List, Task_Items))
+         then
+            Accepted := False;
          end if;
       end if;
-      Ignored := To_Plain (Slot (List, Commit_List_Slot)) (List);
+      if not Failed (To_Plain (Slot (List, Commit_List_Slot)) (List)) and then Accepted then
+         Result := Published;
+      end if;
       Finish;
    exception
       when others =>
          --  A shell without jump lists: the button keeps what it has.
          Finish;
-   end Set;
+   end Publish;
 
    procedure Take_Chosen (Found : out Boolean; Chosen : out App_Task) is
    begin

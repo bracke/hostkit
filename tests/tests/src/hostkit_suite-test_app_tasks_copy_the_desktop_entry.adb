@@ -51,6 +51,8 @@ begin
       Old_Dirs    : constant String :=
         (if Ada.Environment_Variables.Exists ("XDG_DATA_DIRS") then Ada.Environment_Variables.Value ("XDG_DATA_DIRS")
          else "");
+      use type Hostkit.App_Tasks.Publication;
+      Status      : Hostkit.App_Tasks.Publication;
       Places      : Hostkit.App_Tasks.Task_Vectors.Vector;
       Place       : Hostkit.App_Tasks.App_Task;
       Ignored     : Hostkit.Fs.Delete_Tree_Outcome;
@@ -93,11 +95,18 @@ begin
          Assert (Has (Copy, "TryExec=/opt/demo/bin/demo" & LF) and then Has (Copy, "X-Hostkit-Generated=true" & LF),
                  "the copy names the program and is marked as written here");
       end;
+      Hostkit.App_Tasks.Publish (Status, Hostkit.App_Tasks.Task_Vectors.Empty_Vector,
+                                 "Locations", Places, "Tracks", Places, "demo.desktop");
+      Assert (Status = Hostkit.App_Tasks.Published and then Has (Read (Copy_Path), "recent-2"),
+              "both categories published on flat launchers");
       Hostkit.App_Tasks.Set (Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "Recent",
                              Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "demo.desktop");
       Assert (not Has (Read (Copy_Path), "recent-1"), "written again, the places it no longer has are gone");
       Write (Copy_Path, "[Desktop Entry]" & LF & "Name=Mine" & LF & "Exec=mine" & LF);
       Hostkit.App_Tasks.Set (Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "Recent", Places, "demo.desktop");
+      Hostkit.App_Tasks.Publish (Status, Places, "", Hostkit.App_Tasks.Task_Vectors.Empty_Vector,
+                                 "", Hostkit.App_Tasks.Task_Vectors.Empty_Vector, "demo.desktop");
+      Assert (Status = Hostkit.App_Tasks.Refused, "cannot claim removal from a user-owned entry");
       Assert (Read (Copy_Path) = "[Desktop Entry]" & LF & "Name=Mine" & LF & "Exec=mine" & LF,
               "an entry of the user's own is left alone");
       Restore;

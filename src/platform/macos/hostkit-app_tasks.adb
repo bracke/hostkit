@@ -23,7 +23,7 @@ package body Hostkit.App_Tasks is
    --  The tasks, then the recent places: an item's tag is its place here.
    Offered : Task_Vectors.Vector;
    --  How many of Offered are tasks; the recent places follow, after a line.
-   Task_Count : Natural := 0;
+   Task_Count, Other_Start : Natural := 0;
    Chosen  : Natural := 0
      with Atomic;
    Added   : Boolean := False;
@@ -139,7 +139,7 @@ package body Hostkit.App_Tasks is
          return System.Null_Address;
       end if;
       for Index in Offered.First_Index .. Offered.Last_Index loop
-         if Index = Task_Count + 1 and then Task_Count > 0 then
+         if Index > 1 and then (Index = Task_Count + 1 or else Index = Other_Start) then
             --  [NSMenuItem separatorItem]: a line between the tasks and the places.
             Send_Object (Menu, Selector ("addItem:"), Send (Objc_Get_Class (C.To_C ("NSMenuItem")),
                                                            Selector ("separatorItem")));
@@ -174,17 +174,36 @@ package body Hostkit.App_Tasks is
       Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
       Desktop_Id   : String := "")
    is
-      pragma Unreferenced (Recent_Title, Desktop_Id);
+      Outcome : Publication;
+   begin
+      Publish (Outcome, Tasks, Recent_Title, Recent, "", Task_Vectors.Empty_Vector, Desktop_Id);
+   end Set;
+
+   procedure Publish
+     (Result       : out Publication;
+      Tasks        : Task_Vectors.Vector;
+      Recent_Title : String;
+      Recent       : Task_Vectors.Vector;
+      Other_Title  : String;
+      Other        : Task_Vectors.Vector;
+      Desktop_Id   : String)
+   is
+      pragma Unreferenced (Recent_Title, Other_Title, Desktop_Id);
+      use type C.unsigned_char;
       Application : System.Address;
       Delegate    : System.Address;
       Class       : System.Address;
       Ignored     : C.unsigned_char;
    begin
+      Result := Refused;
       Offered := Tasks;
       Task_Count := Natural (Tasks.Length);
       Offered.Append (Recent);
+      Other_Start := Offered.Last_Index + 1;
+      Offered.Append (Other);
       Chosen := 0;
       if Added then
+         Result := Published;
          return;
       end if;
       Application := Send (Objc_Get_Class (C.To_C ("NSApplication")), Selector ("sharedApplication"));
@@ -198,13 +217,20 @@ package body Hostkit.App_Tasks is
       --  "@@:@": an object back, from self, a selector and an object;
       --  "v@:@": nothing back. A method the class has already is kept.
       Ignored := Class_Add_Method (Class, Selector ("applicationDockMenu:"), Dock_Menu'Address, C.To_C ("@@:@"));
+      if Ignored = 0 then
+         return;
+      end if;
       Ignored := Class_Add_Method (Class, Selector ("hostkitAppTask:"), Task_Chosen'Address, C.To_C ("v@:@"));
+      if Ignored = 0 then
+         return;
+      end if;
       Added := True;
+      Result := Published;
    exception
       when others =>
          --  The Dock keeps its plain menu.
          null;
-   end Set;
+   end Publish;
 
    procedure Take_Chosen (Found : out Boolean; Chosen : out App_Task) is
       Index : constant Natural := App_Tasks.Chosen;

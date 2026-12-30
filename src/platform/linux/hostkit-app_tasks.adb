@@ -188,11 +188,29 @@ package body Hostkit.App_Tasks is
       Recent       : Task_Vectors.Vector := Task_Vectors.Empty_Vector;
       Desktop_Id   : String := "")
    is
-      pragma Unreferenced (Tasks, Recent_Title);
+      Outcome : Publication;
+   begin
+      Publish (Outcome, Tasks, Recent_Title, Recent, "", Task_Vectors.Empty_Vector, Desktop_Id);
+   end Set;
+
+   procedure Publish
+     (Result       : out Publication;
+      Tasks        : Task_Vectors.Vector;
+      Recent_Title : String;
+      Recent       : Task_Vectors.Vector;
+      Other_Title  : String;
+      Other        : Task_Vectors.Vector;
+      Desktop_Id   : String)
+   is
+      pragma Unreferenced (Tasks, Recent_Title, Other_Title);
+      Items : Task_Vectors.Vector := Recent;
       Folders : constant String_Vectors.Vector := Hostkit.Desktop_Entries.Application_Folders;
       Shipped : Unbounded_String;
    begin
-      if Desktop_Id = "" or else Natural (Folders.Length) < 2 then
+      Result := Refused;
+      Items.Append (Other);
+      if Desktop_Id = "" or else Folders.Is_Empty then
+         Result := Not_Installed;
          return;
       end if;
       for Index in Folders.First_Index + 1 .. Folders.Last_Index loop
@@ -206,16 +224,32 @@ package body Hostkit.App_Tasks is
          end;
       end loop;
       if Length (Shipped) = 0 then
-         --  Not installed (run from where it was built): nothing to copy.
+         --  An old generated copy may still expose history after uninstall.
+         declare
+            Name : constant String := Hostkit.Fs.Join (To_String (Folders.First_Element), Desktop_Id);
+         begin
+            if Ada.Directories.Exists (Name) and then
+              Ada.Strings.Unbounded.Index (To_Unbounded_String (Text_Of (Name)), LF & Marker & LF) /= 0
+            then
+               if Items.Is_Empty and then Hostkit.Fs.Delete_File (Name) then
+                  Result := Published;
+               end if;
+            else
+               Result := Not_Installed;
+            end if;
+         end;
          return;
       end if;
       declare
          Folder  : constant String := To_String (Folders.First_Element);
          Target  : constant String := Hostkit.Fs.Join (Folder, Desktop_Id);
          Present : constant String := Text_Of (Target);
-         Copy    : constant String := Copy_Of (To_String (Shipped), Recent);
+         Copy    : constant String := Copy_Of (To_String (Shipped), Items);
       begin
-         if Copy = "" or else Copy = Present then
+         if Copy = "" then
+            return;
+         elsif Copy = Present then
+            Result := Published;
             return;
          elsif Ada.Directories.Exists (Target)
            and then Ada.Strings.Unbounded.Index (To_Unbounded_String (Present), LF & Marker & LF) = 0
@@ -234,14 +268,16 @@ package body Hostkit.App_Tasks is
             Close (File);
             if not Hostkit.Fs.Replace_File (Temporary, Target) then
                Ada.Directories.Delete_File (Temporary);
+            else
+               Result := Published;
             end if;
          end;
       end;
    exception
       when others =>
          --  A folder that cannot be written: the menu keeps what it had.
-         null;
-   end Set;
+         Result := Refused;
+   end Publish;
 
    procedure Take_Chosen (Found : out Boolean; Chosen : out App_Task) is
    begin
