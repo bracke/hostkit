@@ -75,6 +75,10 @@ package Hostkit.Audio_Output is
    --  @return Up to 64 server IDs. Empty if enumeration is unavailable or failed.
    function Devices return String_Vectors.Vector;
 
+   --  Query the current default playback route without opening a stream.
+   --  @return Local device ID, or empty if the host cannot identify the route.
+   function Default_Device return String;
+
    type Device is limited private;
 
    --  Open the default output or an explicitly named local sink.

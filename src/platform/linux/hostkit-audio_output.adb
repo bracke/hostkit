@@ -109,6 +109,12 @@ package body Hostkit.Audio_Output is
      (Loop_Item : System.Address; Block : C.int; Result : System.Address) return C.int with Convention => C;
    type Sink_Callback is access procedure
      (Context : System.Address; Info : System.Address; Last : C.int; User : System.Address) with Convention => C;
+   type Server_Callback is access procedure (Context, Info, User : System.Address) with Convention => C;
+   type Server_Function is access function
+     (Context : System.Address; Callback : Server_Callback; User : System.Address)
+      return System.Address with Convention => C;
+   function To_Server is new Ada.Unchecked_Conversion (System.Address, Server_Function);
+   Get_Server : Server_Function;
    type List_Sinks_Function is access function
      (Context : System.Address; Callback : Sink_Callback; User : System.Address)
       return System.Address with Convention => C;
@@ -230,6 +236,13 @@ package body Hostkit.Audio_Output is
                Get_Sinks := To_List_Sinks (Found (10));
                Operation_State := To_Pulse_State (Found (11));
                Operation_Release := To_Release (Found (12));
+               declare
+                  Address : constant System.Address := Symbol (Pulse, "pa_context_get_server_info");
+               begin
+                  if Address /= System.Null_Address then
+                     Get_Server := To_Server (Address);
+                  end if;
+               end;
                Introspects := True;
             end if;
          end;
@@ -316,7 +329,28 @@ package body Hostkit.Audio_Output is
    Context_Ended  : constant C.int := 6;
    Operation_Running : constant C.int := 0;
 
-   function Devices return String_Vectors.Vector is
+   --  pa_server_info starts with four pointers and the default sample format.
+   --  The following pointer names the current default sink even when enumeration order is unchanged.
+   type Server_Prefix is record
+      User, Host, Version, Server : System.Address;
+      Spec : Sample_Spec;
+      Sink : C.Strings.chars_ptr;
+   end record with Convention => C;
+   type Server_Access is access all Server_Prefix;
+   function As_Server is new Ada.Unchecked_Conversion (System.Address, Server_Access);
+
+   procedure On_Server (Context, Info, User : System.Address) with Convention => C;
+   procedure On_Server (Context, Info, User : System.Address) is
+   begin
+      if Info /= System.Null_Address then
+         On_Sink (Context, As_Server (Info).Sink'Address, 0, User);
+      end if;
+      On_Sink (Context, System.Null_Address, 1, User);
+   exception
+      when others => To_Lookup (User).Failed := True;
+   end On_Server;
+
+   function Query (Only_Default : Boolean) return String_Vectors.Vector is
       Answer  : aliased Lookup;
       Main    : System.Address;
       Context : System.Address := System.Null_Address;
@@ -324,7 +358,7 @@ package body Hostkit.Audio_Output is
       Tries   : Natural := 250;
    begin
       Library.Ensure;
-      if not Library.Found or else not Introspects then
+      if not Library.Found or else not Introspects or else (Only_Default and then Get_Server = null) then
          C.Strings.Free (Text);
          return String_Vectors.Empty_Vector;
       end if;
@@ -345,7 +379,8 @@ package body Hostkit.Audio_Output is
          if Context_State (Context) = Context_Ready then
             declare
                Operation : constant System.Address :=
-                 Get_Sinks (Context, On_Sink'Access, Answer'Address);
+                 (if Only_Default then Get_Server (Context, On_Server'Access, Answer'Address)
+                  else Get_Sinks (Context, On_Sink'Access, Answer'Address));
             begin
                if Operation /= System.Null_Address then
                   while Tries > 0 and then not Answer.Finished and then not Answer.Failed
@@ -372,7 +407,15 @@ package body Hostkit.Audio_Output is
          return Answer.Names;
       end if;
       return String_Vectors.Empty_Vector;
-   end Devices;
+   end Query;
+
+   function Devices return String_Vectors.Vector is (Query (False));
+
+   function Default_Device return String is
+      Names : constant String_Vectors.Vector := Query (True);
+   begin
+      return (if Names.Is_Empty then "" else To_String (Names.First_Element));
+   end Default_Device;
 
    procedure Open
      (Item     : in out Device;

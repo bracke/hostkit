@@ -11,6 +11,11 @@ procedure Test_Sound_Output_Plays_Or_Says_Why_Not (T : in out AUnit.Test_Cases.T
    Quiet  : constant Ada.Streams.Stream_Element_Array (1 .. 2_400 * 4) := [others => 0];
    Before : Out_Put.Frame_Count := 0;
 begin
+   declare
+      Route : constant String := Out_Put.Default_Device;
+   begin
+      Assert (Route'Length <= 255 and then (for all Ch of Route => Ch /= ASCII.NUL), "invalid default device ID");
+   end;
    --  A device never opened plays nothing and is not open.
    Out_Put.Write (Item, Quiet, Result, Reason);
    Assert (Result = Out_Put.Failed and then not Out_Put.Is_Open (Item) and then Out_Put.Played (Item) = 0,

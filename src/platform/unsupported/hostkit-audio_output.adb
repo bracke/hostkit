@@ -5,6 +5,9 @@ package body Hostkit.Audio_Output is
    use Ada.Strings.Unbounded;
 
    --  The current backend supports only the system default.
+   --  No output routing API on this host.
+   function Default_Device return String is ("");
+
    function Devices return String_Vectors.Vector is (String_Vectors.Empty_Vector);
 
    function Is_Supported return Boolean is (False);

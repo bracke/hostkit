@@ -218,9 +218,12 @@ package body Hostkit.Audio_Output is
      with Import, Convention => C, External_Name => "CFRelease";
 
    --  'dev#', 'stm#' in output scope and 'uid '.
-   function Enumerate (List : out String_Vectors.Vector; Queue : System.Address; Wanted : String)
+   function Enumerate (List : out String_Vectors.Vector; Queue : System.Address; Wanted : String;
+                       Only_Default : Boolean := False)
                        return Interfaces.Integer_32 is
       use type Interfaces.Unsigned_8;
+      --  Core Audio 'dOut' returns one object, using the same UID conversion as the complete list.
+      Default_Output : aliased constant Property := (16#644F7574#, Global, 0);
       All_Devices : aliased constant Property := (16#64657623#, Global, 0);
       Outputs : aliased constant Property := (16#73746D23#, 16#6F757470#, 0);
       UID : aliased constant Property := (16#75696420#, Global, 0);
@@ -251,7 +254,14 @@ package body Hostkit.Audio_Output is
       end Identifier;
    begin
       List.Clear;
-      if Read_Value (1, All_Devices'Access, 0, System.Null_Address, Size'Access, Ids'Address) /= 0 then
+      if Only_Default then
+         Size := 4;
+         if Read_Value (1, Default_Output'Access, 0, System.Null_Address, Size'Access, Ids'Address) /= 0
+           or else Size /= 4 or else Ids (1) = 0
+         then
+            return -1;
+         end if;
+      elsif Read_Value (1, All_Devices'Access, 0, System.Null_Address, Size'Access, Ids'Address) /= 0 then
          return -1;
       end if;
       for I in 1 .. Natural'Min (Ids'Length, Natural (Size / 4)) loop
@@ -281,6 +291,15 @@ package body Hostkit.Audio_Output is
       end loop;
       return (if Wanted = "" then 0 else -1);
    end Enumerate;
+
+   function Default_Device return String is
+      List : String_Vectors.Vector;
+   begin
+      if Enumerate (List, System.Null_Address, "", True) = 0 and then not List.Is_Empty then
+         return To_String (List.First_Element);
+      end if;
+      return "";
+   end Default_Device;
 
    function Devices return String_Vectors.Vector is
       List : String_Vectors.Vector;

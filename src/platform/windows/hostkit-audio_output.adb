@@ -167,6 +167,19 @@ package body Hostkit.Audio_Output is
       return To_String (Name);
    end Identifier;
 
+   --  Ask WAVE_MAPPER for the preferred waveOut number before resolving its endpoint path.
+   function Default_Device return String is
+      function Preferred (Device : C.size_t; Code : C.unsigned; Index, Flags : System.Address) return C.unsigned
+        with Import, Convention => Stdcall, External_Name => "waveOutMessage";
+      Index, Flags : aliased C.unsigned := 0;
+   begin
+      if Preferred (C.size_t (Wave_Mapper), 16#2015#, Index'Address, Flags'Address) = 0 and then Index < Wave_Out_Count
+      then
+         return Identifier (Index);
+      end if;
+      return "";
+   end Default_Device;
+
    function Devices return String_Vectors.Vector is
       List : String_Vectors.Vector;
    begin
