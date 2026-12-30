@@ -1,0 +1,10 @@
+--  @summary
+--  Opt-in desktop transport and metadata publishing on Windows and macOS.
+package Hostkit.Media.Native is
+   --  Dispatch native transport commands on the owner window thread.
+   --  @param Enabled Whether to publish local media state and receive commands.
+   --  @param State Confirmed player state in microseconds.
+   --  @param Item One request for the application's own dispatch loop.
+   --  @param Available True while registered with the system.
+   procedure Poll (Enabled : Boolean; State : Snapshot; Item : out Event; Available : out Boolean);
+end Hostkit.Media.Native;

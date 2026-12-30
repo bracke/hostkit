@@ -107,3 +107,11 @@ per-host bodies are right, which is the entire point of the crate.
 ## License
 
 MIT © Bent Bracke
+
+## Desktop media sessions
+
+Call `Hostkit.Media.Native.Poll` on the window thread with an application-supplied snapshot.
+Dispatch its returned event on that thread and poll once with publishing disabled before
+destroying the window. Linux uses MPRIS and StatusNotifier through libsystemd.so.0.
+Windows needs the native window handle. macOS uses Now Playing and remote commands.
+A disabled service returns no event and reports unavailable.

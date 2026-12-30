@@ -14,6 +14,7 @@ with Ada.Strings.Unbounded;
 with GNAT.OS_Lib;
 
 with Hostkit;
+with Hostkit.Media.Native;
 with Hostkit_Shell_Cases;
 with Hostkit_Test_Skips;
 with Hostkit.Filesystem_Rules;
@@ -578,6 +579,18 @@ package body Hostkit_Suite is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   procedure Test_Media_Disabled (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Hostkit.Media;
+      Item : Event;
+      Registered : Boolean;
+   begin
+      for I in 1 .. 2 loop
+         Hostkit.Media.Native.Poll (False, (others => <>), Item, Registered);
+         AUnit.Assertions.Assert (not Registered and then Item = Event'(others => <>), "disabled media service");
+      end loop;
+   end Test_Media_Disabled;
+
    procedure Test_Make_Private (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Private_Paths (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
@@ -868,6 +881,7 @@ package body Hostkit_Suite is
    overriding procedure Register_Tests (T : in out Hostkit_Test_Case) is
       use AUnit.Test_Cases.Registration;
    begin
+      Register_Routine (T, Test_Media_Disabled'Access, "media : repeated shutdown requires no desktop");
       Register_Routine
         (T, Test_Quoting'Access, "shell : the quoting matches the shell it quotes for");
       Register_Routine
