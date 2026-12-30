@@ -265,7 +265,7 @@ package body Hostkit.Audio_Output is
                   Name : constant String := Identifier;
                   Code : Interfaces.Integer_32;
                begin
-                  if Name /= "" and Name = Wanted then
+                  if Name /= "" and then Name = Wanted then
                      Code := Set_Output (Queue, 16#61716364#, Value'Address, System.Address'Size / 8);
                      Release (Value);
                      return Code;

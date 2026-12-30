@@ -98,14 +98,16 @@ package body Hostkit.Rich_Clipboard is
    function Lines (Plain : String) return String is
       Result : String (1 .. 2 * Plain'Length);
       Last : Natural := 0;
+      Previous : Character := ASCII.NUL;
    begin
       for C of Plain loop
-         if C = ASCII.LF and then (Last = 0 or else Result (Last) /= ASCII.CR) then
+         if C = ASCII.LF and then Previous /= ASCII.CR then
             Last := Last + 1;
             Result (Last) := ASCII.CR;
          end if;
          Last := Last + 1;
          Result (Last) := C;
+         Previous := C;
       end loop;
       return Result (1 .. Last);
    end Lines;
