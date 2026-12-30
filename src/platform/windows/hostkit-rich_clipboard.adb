@@ -12,6 +12,7 @@ package body Hostkit.Rich_Clipboard is
    use type Interfaces.C.unsigned;
    use type Interfaces.C.size_t;
    use type System.Address;
+   use type System.Storage_Elements.Integer_Address;
 
    subtype C_DWord is Interfaces.C.unsigned_long;
    subtype C_UInt is Interfaces.C.unsigned;
