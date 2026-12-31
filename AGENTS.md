@@ -1,5 +1,19 @@
 # AGENTS.md
 
+Use Ada 2022 for automation, including builds, tests, fixture generators,
+benchmarks, release checks and CI helpers. Do not create, generate, restore
+or run scripts. This includes temporary wrappers and inline interpreter
+commands. Use the existing compiled tools and pass arguments directly.
+If a tool is missing, implement it in Ada and document how to build and
+test it. Keep test inputs as data and use compiled helpers for executable
+fixtures. Keep script syntax samples confined to parser input.
+
+**Test fixtures**
+
+Use the compiled `sleeper` companion for process groups on both POSIX and
+Windows. Its leader records the child's PID before waiting or exiting.
+Use inert files when only permission bits matter.
+
 Guidance for AI agents working in this repository. **This file is the canonical
 copy** and applies to every AI coding tool; `CLAUDE.md` imports it so Claude
 Code sees the same text. Edit this file, not that one.

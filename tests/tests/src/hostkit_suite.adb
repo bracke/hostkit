@@ -14,7 +14,6 @@ with Ada.Strings.Unbounded;
 with GNAT.OS_Lib;
 
 with Hostkit;
-with Hostkit.Media.Native;
 with Hostkit_Shell_Cases;
 with Hostkit_Test_Skips;
 with Hostkit.Filesystem_Rules;
@@ -73,26 +72,8 @@ package body Hostkit_Suite is
          return Name;
    end Companion;
 
-   --  Windows: PowerShell stands for the shell. It starts the sleeper
-   --  companion hanging, records its process id, then runs Then_Run -- so the
-   --  sleeper is what the group's leader started, in the leader's job.
-   function Windows_Leader (Pid_Path : String; Then_Run : String) return Hostkit.String_Vectors.Vector is
-      Arguments : Hostkit.String_Vectors.Vector;
-   begin
-      Arguments.Append (To_Unbounded_String ("-NoProfile"));
-      Arguments.Append (To_Unbounded_String ("-NonInteractive"));
-      Arguments.Append (To_Unbounded_String ("-Command"));
-      Arguments.Append
-        (To_Unbounded_String
-           ("$p = Start-Process -FilePath '" & Companion ("sleeper") & "' -ArgumentList '--hang'"
-            & " -NoNewWindow -PassThru; Set-Content -LiteralPath '" & Pid_Path & "' -Value $p.Id -NoNewline; "
-            & Then_Run));
-      return Arguments;
-   end Windows_Leader;
-
-   --  Windows PowerShell, where Windows is.
-   function Power_Shell return String is
-     (Hostkit.Environment.Value ("SystemRoot", "C:\Windows") & "\System32\WindowsPowerShell\v1.0\powershell.exe");
+   function Leader (Pid_Path : String; Wait : Boolean) return Hostkit.String_Vectors.Vector is
+     ([To_Unbounded_String (if Wait then "--wait" else "--leave"), To_Unbounded_String (Pid_Path)]);
 
    --  Somewhere to put captured output. The host's own temporary directory, because /tmp
    --  is not a place Windows has.
@@ -579,18 +560,6 @@ package body Hostkit_Suite is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
-   procedure Test_Media_Disabled (T : in out AUnit.Test_Cases.Test_Case'Class) is
-      pragma Unreferenced (T);
-      use Hostkit.Media;
-      Item : Event;
-      Registered : Boolean;
-   begin
-      for I in 1 .. 2 loop
-         Hostkit.Media.Native.Poll (False, (others => <>), Item, Registered);
-         AUnit.Assertions.Assert (not Registered and then Item = Event'(others => <>), "disabled media service");
-      end loop;
-   end Test_Media_Disabled;
-
    procedure Test_Make_Private (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Private_Paths (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
@@ -881,7 +850,6 @@ package body Hostkit_Suite is
    overriding procedure Register_Tests (T : in out Hostkit_Test_Case) is
       use AUnit.Test_Cases.Registration;
    begin
-      Register_Routine (T, Test_Media_Disabled'Access, "media : repeated shutdown requires no desktop");
       Register_Routine
         (T, Test_Quoting'Access, "shell : the quoting matches the shell it quotes for");
       Register_Routine

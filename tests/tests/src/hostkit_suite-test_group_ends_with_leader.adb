@@ -18,8 +18,8 @@ begin
       --  in it on its last close takes the hanging sleeper with it.
       Outcome :=
         Hostkit.Process.Run_Captured
-          (Program     => Power_Shell,
-           Arguments   => Windows_Leader (Pid_Path, "exit 0"),
+          (Program     => Companion ("sleeper"),
+           Arguments   => Leader (Pid_Path, False),
            Stdin_Path  => Hostkit.Fs.Null_Device,
            Stdout_Path => Ada.Directories.Compose (Scratch, "group-left.out"),
            Timeout_Ms  => 60_000,
@@ -28,18 +28,17 @@ begin
       Skip ("Test_Group_Ends_With_Leader", "a group ending with its leader is checked on Linux and Windows");
       return;
    else
-      Arguments.Append (To_Unbounded_String ("-c"));
-      Arguments.Append (To_Unbounded_String ("sleep 30 & echo $! > " & Pid_Path & "; exit 0"));
+      Arguments := Leader (Pid_Path, False);
       Outcome :=
         Hostkit.Process.Run_Captured
-          (Program     => "/bin/sh",
+          (Program     => Companion ("sleeper"),
            Arguments   => Arguments,
            Stdin_Path  => "/dev/null",
            Timeout_Ms  => 10_000,
            Whole_Group => True);
    end if;
    Assert (Outcome.Started and then not Outcome.Timed_Out and then Outcome.Exit_Status = 0,
-           "the shell did not end on its own");
+           "the leader did not end on its own");
    Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Pid_Path);
    Child := Integer'Value (Ada.Text_IO.Get_Line (File));
    Ada.Text_IO.Close (File);
@@ -48,5 +47,5 @@ begin
       exit when Gone;
       delay 0.01;
    end loop;
-   Assert (Gone, "what the shell left running outlived it");
+   Assert (Gone, "what the leader left running outlived it");
 end Test_Group_Ends_With_Leader;

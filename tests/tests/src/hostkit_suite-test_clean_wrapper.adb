@@ -13,11 +13,10 @@ begin
       return;
    end if;
    Ada.Environment_Variables.Set ("HOSTKIT_WRAPPER_SECRET", "not-for-children");
-   Arguments.Append (To_Unbounded_String ("-c"));
-   Arguments.Append (To_Unbounded_String ("tr '\000' '\n' < /proc/$PPID/environ"));
+   Arguments.Append (To_Unbounded_String ("--parent-environment"));
    Outcome :=
      Hostkit.Process.Run_Captured
-       (Program       => "/bin/sh",
+       (Program       => Companion ("sleeper"),
         Arguments     => Arguments,
         Stdin_Path    => "/dev/null",
         Stdout_Path   => Out_Path,

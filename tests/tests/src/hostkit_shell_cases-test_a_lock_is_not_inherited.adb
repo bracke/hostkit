@@ -35,17 +35,17 @@ begin
    end if;
 
    --  Where a program's open files cannot be listed, there is nothing to see.
-   if not Ada.Directories.Exists ("/proc/self/fd") or else not Ada.Directories.Exists ("/bin/sh") then
+   if not Ada.Directories.Exists ("/proc/self/fd") or else not Ada.Directories.Exists ("/bin/ls") then
       Skip ("Test_A_Lock_Is_Not_Inherited", "no /proc/self/fd to list a program's open files");
       return;
    end if;
    Assert
      (Hostkit.Locks.Acquire (Path, Hostkit.Locks.Lock_Exclusive, False, Held) = Hostkit.Locks.Lock_Ok,
       "the local disk carries locks");
-   Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("-c"));
-   Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("ls -l /proc/$$/fd"));
+   Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("-l"));
+   Words.Append (Ada.Strings.Unbounded.To_Unbounded_String ("/proc/self/fd"));
    Outcome := Hostkit.Process.Run_Captured
-     ("/bin/sh", Words, Stdin_Path => "/dev/null", Stdout_Path => Listing);
+     ("/bin/ls", Words, Stdin_Path => "/dev/null", Stdout_Path => Listing);
    Assert (Outcome.Started, "the listing did not run");
    Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Listing);
    while not Ada.Text_IO.End_Of_File (File) loop

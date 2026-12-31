@@ -28,7 +28,7 @@ begin
    Options.Group := Hostkit.Spawn.Group_New;
    Assert
      (Hostkit.Spawn.Start
-        (Power_Shell, Windows_Leader (Pid_Path, "exit 0"), Options, Child)
+        (Companion ("sleeper"), Leader (Pid_Path, False), Options, Child)
         = Hostkit.Spawn.Spawn_Ok,
       "the group leader did not start");
    Assert

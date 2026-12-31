@@ -17,7 +17,7 @@ begin
       return;
    end if;
 
-   Write_File (Path, "#!/bin/sh" & ASCII.LF & "exit 0");
+   Write_File (Path, "mode fixture");
 
    Assert (not At_Mode (8#644#), "a plain readable file is not executable");
    Assert (At_Mode (8#755#), "the usual executable mode is");

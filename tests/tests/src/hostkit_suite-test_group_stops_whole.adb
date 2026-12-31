@@ -23,29 +23,24 @@ begin
       --  A job is the group: stopping it stops what the leader started.
       Outcome :=
         Hostkit.Process.Run_Captured
-          (Program     => Power_Shell,
-           Arguments   => Windows_Leader (Pid_Path, "Start-Sleep -Seconds 60"),
+          (Program     => Companion ("sleeper"),
+           Arguments   => Leader (Pid_Path, True),
            Stdin_Path  => Hostkit.Fs.Null_Device,
            Stdout_Path => Ada.Directories.Compose (Scratch, "group-child.out"),
            Timeout_Ms  => 60_000,
            Cancelled   => Recorded'Unrestricted_Access,
            Whole_Group => True);
       Assert (Outcome.Started and then Outcome.Timed_Out, "the leader was not stopped once it had started a child");
-   elsif not Ada.Directories.Exists ("/bin/sh") then
-      --  Where there is no POSIX shell there is no group to stop.
-      Skip ("Test_Group_Stops_Whole", "no POSIX shell to start a group with");
-      return;
    else
-      Arguments.Append (To_Unbounded_String ("-c"));
-      Arguments.Append (To_Unbounded_String ("sleep 30 & echo $! > " & Pid_Path & "; wait"));
+      Arguments := Leader (Pid_Path, True);
       Outcome :=
         Hostkit.Process.Run_Captured
-          (Program     => "/bin/sh",
+          (Program     => Companion ("sleeper"),
            Arguments   => Arguments,
            Stdin_Path  => "/dev/null",
            Timeout_Ms  => 500,
            Whole_Group => True);
-      Assert (Outcome.Started and then Outcome.Timed_Out, "the shell was not stopped on its deadline");
+      Assert (Outcome.Started and then Outcome.Timed_Out, "the leader was not stopped on its deadline");
    end if;
 
    Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Pid_Path);
@@ -56,5 +51,5 @@ begin
       exit when Gone;
       delay 0.01;
    end loop;
-   Assert (Gone, "what the shell started outlived it");
+   Assert (Gone, "what the leader started outlived it");
 end Test_Group_Stops_Whole;
