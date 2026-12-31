@@ -200,6 +200,8 @@ package body Hostkit.Media.Native is
          return Nil;
       end if;
       return Forward (Handle, Message, W, L);
+   exception
+      when Commands.Queue_Full => return Nil;
    end Callback;
 
    procedure Disconnect is
@@ -236,13 +238,14 @@ package body Hostkit.Media.Native is
       Window := Nil;
       Initialized := False;
       Last := (others => <>);
-      Commands.Inbox.Post ((others => <>));
+      Commands.Inbox.Clear;
    end Disconnect;
    procedure Connect (Handle : Ptr; App : Text) is
       Instance, Object : aliased Ptr := Nil;
       Name : Ptr;
       Result : Code;
    begin
+      Commands.Inbox.Clear;
       Result := Init (0);
       Initialized := Result >= 0;
       if Result < 0 and then Result /= -2_147_417_850 then

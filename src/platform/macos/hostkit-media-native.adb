@@ -94,11 +94,14 @@ package body Hostkit.Media.Native is
             Commands.Inbox.Post ((Action => Menu_Actions (I), others => <>));
          end if;
       end loop;
+   exception
+      when Commands.Queue_Full => null;
    end Menu_Click;
 
    procedure Connect (App : Text) is
       Kind, Menu : Ptr;
    begin
+      Commands.Inbox.Clear;
       Center := Get (Obj ("MPNowPlayingInfoCenter"), Sel ("defaultCenter"));
       if Center = Nil then
          return;
@@ -133,7 +136,6 @@ package body Hostkit.Media.Native is
       end loop;
       Set (Tray, Sel ("setMenu:"), Menu);
       Send (Menu, Sel ("release"));
-      Commands.Inbox.Post ((others => <>));
       Active := True;
    end Connect;
 
@@ -226,6 +228,7 @@ package body Hostkit.Media.Native is
          Set (Get (Obj ("NSStatusBar"), Sel ("systemStatusBar")), Sel ("removeStatusItem:"), Tray);
          Previous_State := (others => <>);
          Active := False;
+         Commands.Inbox.Clear;
       end if;
       Available := Active;
       Send (Pool, Sel ("drain"));

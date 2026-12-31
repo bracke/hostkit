@@ -21,6 +21,52 @@ begin
    Check_Rate (0.0, None);
    Check_Rate (0.49, None);
    Check_Rate (2.01, None);
+   Commands.Inbox.Post ((Action => Pause, others => <>));
+   Commands.Inbox.Post ((Action => Set_Rate, Level => 1.75, others => <>));
+   Commands.Inbox.Post ((Action => Set_Rate, Level => 3.0, others => <>));
+   Commands.Inbox.Post ((Action => Play, others => <>));
+   Commands.Inbox.Take (State, Item);
+   pragma Assert (Item.Action = Pause);
+   Commands.Inbox.Take (State, Item);
+   pragma Assert (Item.Action = Set_Rate and Item.Level = 1.75);
+   Commands.Inbox.Take (State, Item);
+   pragma Assert (Item.Action = Play);
+   --  Two callbacks may interleave, but each producer's order must survive wraparound.
+   declare
+      task type Producer (Base : Natural);
+      task body Producer is
+      begin
+         for I in 1 .. Commands.Capacity / 2 loop
+            Commands.Inbox.Post ((Action => Set_Position, Microseconds => Long_Long_Integer (Base + I), others => <>));
+         end loop;
+      end Producer;
+      A : Producer (0);
+      B : Producer (100);
+   begin
+      null;
+   end;
+   begin
+      Commands.Inbox.Post ((Action => Next, others => <>));
+      raise Program_Error with "accepted overflow";
+   exception
+      when Commands.Queue_Full => null;
+   end;
+   declare
+      Last : array (0 .. 1) of Natural := [0, 100];
+      Source : Natural;
+   begin
+      for I in 1 .. Commands.Capacity loop
+         Commands.Inbox.Take (State, Item);
+         pragma Assert (Item.Action = Set_Position);
+         Source := Natural (Item.Microseconds) / 100;
+         Last (Source) := Last (Source) + 1;
+         pragma Assert (Natural (Item.Microseconds) = Last (Source));
+      end loop;
+   end;
+   Commands.Inbox.Post ((Action => Quit, others => <>));
+   Commands.Inbox.Clear;
+   Commands.Inbox.Take (State, Item);
+   pragma Assert (Item.Action = None);
    Commands.Inbox.Post ((Action => Set_Rate, Level => 1.5, others => <>));
    State.Maximum_Rate := 1.0;
    Commands.Inbox.Take (State, Item);
