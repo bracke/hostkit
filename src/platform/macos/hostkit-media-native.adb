@@ -1,4 +1,5 @@
 with Interfaces.C;
+with Hostkit.Media.Commands;
 with Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Strings;
 package body Hostkit.Media.Native is
@@ -34,6 +35,9 @@ package body Hostkit.Media.Native is
      with Import, Convention => C, External_Name => "objc_msgSend";
    function Seconds (Self, Key : Ptr) return C.double
      with Import, Convention => C, External_Name => "objc_msgSend";
+   --  MPChangePlaybackRateCommandEvent returns a float, unlike positionTime.
+   function Multiplier (Self, Key : Ptr) return C.C_float
+     with Import, Convention => C, External_Name => "objc_msgSend";
    function String_Object (Self, Key : Ptr; S : C.char_array) return Ptr
      with Import, Convention => C, External_Name => "objc_msgSend";
    --  NSString takes UTF-8 bytes. U+266B is outside the range of Character.
@@ -55,23 +59,25 @@ package body Hostkit.Media.Native is
    Target, Tray, Center : Ptr := Nil;
    Previous_State : Snapshot;
    Active : Boolean := False;
-   Actions : constant array (1 .. 7) of Request := [Play, Pause, Stop, Next, Previous, Toggle, Set_Position];
+   Actions : constant array (1 .. 8) of Request := [Play, Pause, Stop, Next, Previous, Toggle, Set_Position, Set_Rate];
    Buttons : array (Actions'Range) of Ptr := [others => Nil];
    Menu_Actions : constant array (1 .. 5) of Request := [Show, Browse, Toggle, Next, Quit];
    Menu_Items : array (Menu_Actions'Range) of Ptr := [others => Nil];
-   Pending : Request := None with Atomic;
-   Position : Long_Long_Integer := 0 with Atomic;
    function Remote (Self, Method, Message : Ptr) return C.long with Convention => C;
    function Remote (Self, Method, Message : Ptr) return C.long is
       pragma Unreferenced (Self, Method);
       Source : constant Ptr := Get (Message, Sel ("command"));
+      Item : Event;
    begin
       for I in Buttons'Range loop
          if Source = Buttons (I) then
             if Actions (I) = Set_Position then
-               Position := Long_Long_Integer (Seconds (Message, Sel ("positionTime")) * 1.0E6);
+               Item.Microseconds := Long_Long_Integer (Seconds (Message, Sel ("positionTime")) * 1.0E6);
+            elsif Actions (I) = Set_Rate then
+               Item.Level := Long_Float (Multiplier (Message, Sel ("playbackRate")));
             end if;
-            Pending := Actions (I);
+            Item.Action := Actions (I);
+            Commands.Inbox.Post (Item);
             return 0;
          end if;
       end loop;
@@ -85,7 +91,7 @@ package body Hostkit.Media.Native is
    begin
       for I in Menu_Items'Range loop
          if Sender = Menu_Items (I) then
-            Pending := Menu_Actions (I);
+            Commands.Inbox.Post ((Action => Menu_Actions (I), others => <>));
          end if;
       end loop;
    end Menu_Click;
@@ -112,7 +118,8 @@ package body Hostkit.Media.Native is
                             Sel (case I is
                                    when 1 => "playCommand", when 2 => "pauseCommand", when 3 => "stopCommand",
                                    when 4 => "nextTrackCommand", when 5 => "previousTrackCommand",
-                                   when 6 => "togglePlayPauseCommand", when 7 => "changePlaybackPositionCommand"));
+                                   when 6 => "togglePlayPauseCommand", when 7 => "changePlaybackPositionCommand",
+                                   when 8 => "changePlaybackRateCommand"));
          Pair (Buttons (I), Sel ("addTarget:action:"), Target, Sel ("handle:"));
       end loop;
       Tray := With_Number (Get (Obj ("NSStatusBar"), Sel ("systemStatusBar")), Sel ("statusItemWithLength:"), -1.0);
@@ -126,9 +133,34 @@ package body Hostkit.Media.Native is
       end loop;
       Set (Tray, Sel ("setMenu:"), Menu);
       Send (Menu, Sel ("release"));
-      Pending := None;
+      Commands.Inbox.Post ((others => <>));
       Active := True;
    end Connect;
+
+   --  MediaPlayer takes a discrete list. Include both bounds, quarter-speed
+   --  steps and the current application selection in ascending order.
+   procedure Rates (Button : Ptr; State : Snapshot) is
+      Values : constant Ptr := Get (Obj ("NSMutableArray"), Sel ("array"));
+      Last : Long_Float := 0.0;
+      procedure Add (Value : Long_Float) is
+      begin
+         if Value > Last and then Value in State.Minimum_Rate .. State.Maximum_Rate then
+            Set (Values, Sel ("addObject:"), Number (C.double (Value)));
+            Last := Value;
+         end if;
+      end Add;
+   begin
+      Add (State.Minimum_Rate);
+      for I in 1 .. 16 loop
+         if State.Rate < Long_Float (I) / 4.0 then
+            Add (State.Rate);
+         end if;
+         Add (Long_Float (I) / 4.0);
+      end loop;
+      Add (State.Rate);
+      Add (State.Maximum_Rate);
+      Set (Button, Sel ("setSupportedPlaybackRates:"), Values);
+   end Rates;
 
    procedure Publish (State : Snapshot) is
       use Ada.Strings.Unbounded;
@@ -144,9 +176,13 @@ package body Hostkit.Media.Native is
          Set (Menu_Items (I), Sel ("setTitle:"), Label (To_String (State.Menu (I))));
       end loop;
       for I in Buttons'Range loop
+         if Actions (I) = Set_Rate then
+            Rates (Buttons (I), State);
+         end if;
          Enable (Buttons (I), Sel ("setEnabled:"), Boolean'Pos
            (case Actions (I) is when Play | Toggle => State.Can_Play, when Next => State.Has_Next,
              when Previous => State.Has_Previous, when Set_Position => State.Seekable,
+             when Set_Rate => State.Minimum_Rate < State.Maximum_Rate,
              when others => State.State /= Stopped));
       end loop;
       Put (Title, Label (To_String (State.Title)));
@@ -165,6 +201,8 @@ package body Hostkit.Media.Native is
       Refresh : constant Boolean := not Active or else Previous_State.Generation /= State.Generation
         or else Previous_State.State /= State.State or else Previous_State.Menu /= State.Menu
         or else Previous_State.Rate /= State.Rate
+        or else Previous_State.Minimum_Rate /= State.Minimum_Rate
+        or else Previous_State.Maximum_Rate /= State.Maximum_Rate
         or else Previous_State.Has_Next /= State.Has_Next or else Previous_State.Has_Previous /= State.Has_Previous
         or else Previous_State.Can_Play /= State.Can_Play
           or else abs (Previous_State.Position - State.Position) >= 500_000;
@@ -178,9 +216,7 @@ package body Hostkit.Media.Native is
             Publish (State);
             Previous_State := State;
          end if;
-         Item.Action := Pending;
-         Item.Microseconds := Position;
-         Pending := None;
+         Commands.Inbox.Take (State, Item);
       elsif Active then
          for Button of Buttons loop
             Set (Button, Sel ("removeTarget:"), Target);

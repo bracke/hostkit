@@ -90,6 +90,15 @@ jobs:
             exit 1
           fi
 
+      - name: Compile desktop command checks
+        run: >-
+          alr -n exec -- gnatmake -gnat2022 -gnata -Isrc -Isrc/platform/desktop
+          -D obj -o obj/test_commands tests/desktop/hostkit-media-test_commands.adb
+
+      - name: Check desktop command delivery and rate bounds
+        shell: bash
+        run: ./obj/test_commands
+
       - name: Build the shared library
         #  A shared library is linked here, not by the program that uses it, so
         #  it is the only build that shows a system library hostkit.gpr does

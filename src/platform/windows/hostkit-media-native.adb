@@ -2,6 +2,7 @@ with Ada.Strings.UTF_Encoding.Wide_Strings;
 with Ada.Strings.Unbounded;
 with Ada.Unchecked_Conversion;
 with Interfaces.C;
+with Hostkit.Media.Commands;
 with System.Storage_Elements;
 package body Hostkit.Media.Native is
    --  Windows x64 WinRT ABI, with the six IInspectable slots included in method indices.
@@ -60,6 +61,8 @@ package body Hostkit.Media.Native is
    type Set_Int is access function (Self : Ptr; Value : Code) return Code with Convention => C;
    type Set_Bool is access function (Self : Ptr; Value : Byte) return Code with Convention => C;
    type Set_Time is access function (Self : Ptr; Value : I64) return Code with Convention => C;
+   type Set_Speed is access function (Self : Ptr; Value : C.double) return Code with Convention => C;
+   function Speed is new Ada.Unchecked_Conversion (Ptr, Set_Speed);
    function Call is new Ada.Unchecked_Conversion (Ptr, Simple);
    function Read is new Ada.Unchecked_Conversion (Ptr, Get);
    function Query is new Ada.Unchecked_Conversion (Ptr, Pair);
@@ -119,31 +122,40 @@ package body Hostkit.Media.Native is
    begin
       return 1;
    end Keep;
-   Pending : Request := None with Atomic;
-   Position : I64 := 0 with Atomic;
    function Receive (Self, Sender, Args : Ptr) return Code with Convention => C;
    Table : aliased constant Methods := [Identify'Address, Keep'Address, Keep'Address, Receive'Address];
-   Press, Seek_Handler : aliased Ptr := Table'Address;
+   Press, Seek_Handler, Rate_Handler : aliased Ptr := Table'Address;
    function Receive (Self, Sender, Args : Ptr) return Code is
       pragma Unreferenced (Sender);
       Value : aliased I64 := 0;
+      Multiplier : aliased C.double := 0.0;
+      Item : Event;
    begin
-      Check (Read (Method (Args, 6)) (Args, Value'Address));
-      if Self = Seek_Handler'Address then
-         Position := I64'Max (0, Value / 10);
-         Pending := Set_Position;
+      if Self = Rate_Handler'Address then
+         Check (Read (Method (Args, 6)) (Args, Multiplier'Address));
+         if not Multiplier'Valid then
+            return -1;
+         end if;
+         Item := (Action => Set_Rate, Level => Long_Float (Multiplier), others => <>);
       else
-         Pending := (case Value is
-                       when 0 => Play, when 1 => Pause, when 2 => Stop, when 6 => Next,
-                       when 7 => Previous, when others => None);
+         Check (Read (Method (Args, 6)) (Args, Value'Address));
+         if Self = Seek_Handler'Address then
+            Item.Action := Set_Position;
+            Item.Microseconds := Long_Long_Integer (I64'Max (0, Value / 10));
+         else
+            Item.Action := (case Value is
+                              when 0 => Play, when 1 => Pause, when 2 => Stop, when 6 => Next,
+                              when 7 => Previous, when others => None);
+         end if;
       end if;
+      Commands.Inbox.Post (Item);
       return 0;
    exception
       when others => return -1;
    end Receive;
    Window, Controls, Extended, Updater, Properties, More, Timeline : aliased Ptr := Nil;
-   Press_Token, Seek_Token : aliased I64 := 0;
-   Initialized, Listening, Seeking : Boolean := False;
+   Press_Token, Seek_Token, Rate_Token : aliased I64 := 0;
+   Initialized, Listening, Seeking, Rate_Listening : Boolean := False;
    Last : Snapshot;
 
    type Icon_Data is record
@@ -180,9 +192,9 @@ package body Hostkit.Media.Native is
    begin
       if Message = Icon.Message and then To_Integer (W) = 1 then
          case To_Integer (L) is
-            when 16#0202# => Pending := Show;
-            when 16#0205# => Pending := Browse;
-            when 16#0208# => Pending := Toggle;
+            when 16#0202# => Commands.Inbox.Post ((Action => Show, others => <>));
+            when 16#0205# => Commands.Inbox.Post ((Action => Browse, others => <>));
+            when 16#0208# => Commands.Inbox.Post ((Action => Toggle, others => <>));
             when others => null;
          end case;
          return Nil;
@@ -205,6 +217,10 @@ package body Hostkit.Media.Native is
          Ignore := Time (Method (Extended, 14)) (Extended, Seek_Token);
          Seeking := False;
       end if;
+      if Rate_Listening then
+         Ignore := Time (Method (Extended, 16)) (Extended, Rate_Token);
+         Rate_Listening := False;
+      end if;
       if Controls /= Nil then
          Ignore := Flag (Method (Controls, 11)) (Controls, 0);
       end if;
@@ -220,7 +236,7 @@ package body Hostkit.Media.Native is
       Window := Nil;
       Initialized := False;
       Last := (others => <>);
-      Pending := None;
+      Commands.Inbox.Post ((others => <>));
    end Disconnect;
    procedure Connect (Handle : Ptr; App : Text) is
       Instance, Object : aliased Ptr := Nil;
@@ -255,6 +271,8 @@ package body Hostkit.Media.Native is
             Drop (Object);
          end if;
          Seeking := Query (Method (Extended, 13)) (Extended, Seek_Handler'Address, Seek_Token'Address) >= 0;
+         --  ISystemMediaTransportControls2.PlaybackRateChangeRequested.
+         Rate_Listening := Query (Method (Extended, 15)) (Extended, Rate_Handler'Address, Rate_Token'Address) >= 0;
       end if;
       Icon.Size := Icon_Data'Size / 8;
       Icon.Owner := Handle;
@@ -300,6 +318,9 @@ package body Hostkit.Media.Native is
       Enable (27, State.Has_Next);
       Check (Put (Method (Controls, 7)) (Controls, (case State.State is
                when Playing => 3, when Paused => 4, when Stopped => 2)));
+      if Extended /= Nil and then (Last.Rate /= State.Rate or else Last.Window = Nil) then
+         Check (Speed (Method (Extended, 11)) (Extended, C.double (State.Rate)));
+      end if;
       if Timeline /= Nil and then State.Length in 1 .. 900_000_000_000_000_000 then
          Stamp (7, 0);
          Stamp (9, State.Length);
@@ -322,14 +343,13 @@ package body Hostkit.Media.Native is
             Connect (State.Window, State.App);
             Publish (State);
          elsif Last.State /= State.State or else Last.Generation /= State.Generation or else
+           Last.Rate /= State.Rate or else
            Last.Can_Play /= State.Can_Play or else Last.Has_Next /= State.Has_Next or else
            Last.Has_Previous /= State.Has_Previous or else abs (State.Position - Last.Position) >= 500_000
          then
             Publish (State);
          end if;
-         Item.Action := Pending;
-         Item.Microseconds := Long_Long_Integer (Position);
-         Pending := None;
+         Commands.Inbox.Take (State, Item);
       end if;
       Available := Controls /= Nil;
    exception
