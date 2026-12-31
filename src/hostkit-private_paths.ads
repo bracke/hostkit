@@ -1,3 +1,5 @@
+with Hostkit.Descriptors;
+
 --  Owner-only files and directories, including the host ACL work that chmod
 --  alone does not express.
 --
@@ -27,6 +29,20 @@ package Hostkit.Private_Paths is
    --  removed before success is reported. An existing pathname is distinct
    --  from every other failure so callers can choose a new candidate.
    function Create_Directory (Path : String) return Create_Outcome;
+
+   --  Create Path as an owner-only file and open it for writing, refusing
+   --  anything already there, a dangling link included. No other account can
+   --  open it at any moment: POSIX creates it with mode 0600, Windows with its
+   --  private access control list, not narrowed afterwards.
+   --
+   --  @param Path File to create.
+   --  @param Item The open file, valid only when this returns Created. Not
+   --    inherited by a program this one starts.
+   --  @return Created, Already_Exists, or Create_Error with nothing left at
+   --    Path.
+   function Create_File
+     (Path : String;
+      Item : out Hostkit.Descriptors.Descriptor) return Create_Outcome;
 
    --  Create Path when absent, or verify and harden the existing directory.
    --  Links and directories not owned by the current account are refused.

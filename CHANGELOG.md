@@ -17,6 +17,15 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Held_Entries`: working inside a directory held open.** `Open` holds a file or
+  directory without following a link and says which it is; `Open_In`, `Create_In`, `Move_In` and
+  `Delete_In` name entries in the directory held, so a path swapped for a link meanwhile leads
+  nowhere else. openat, linkat and unlinkat on Linux and macOS; on Windows a handle without
+  FILE_SHARE_DELETE. `Directory_Listing.List` lists such a directory by its descriptor,
+  `Private_Paths.Create_File` creates a file no other account can open at any moment, and
+  `Directory_Write_Access.Grant_Tree` gives the directories of a tree about to be removed back
+  to their owner.
+
 - **`Hostkit.App_Tasks`: an icon for each task, and lines between the lists on KDE.** `App_Task`
   has an `Icon`, a name in the desktop's icon theme, written to the task's action on Linux.
   Where `XDG_CURRENT_DESKTOP` names KDE, `_SEPARATOR_` goes before each list, which its taskbar

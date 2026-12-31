@@ -5,6 +5,7 @@ with Hostkit.Windows_Paths;
 with Interfaces;
 with Interfaces.C;
 with System;
+with System.Storage_Elements;
 
 package body Hostkit.Private_Paths is
    use Hostkit.Win32;
@@ -320,6 +321,43 @@ package body Hostkit.Private_Paths is
       when others =>
          return Create_Error;
    end Create_Directory;
+
+   function Create_File
+     (Path : String;
+      Item : out Hostkit.Descriptors.Descriptor) return Create_Outcome
+   is
+      Name       : aliased Wide_String := Wide (Path);
+      Descriptor : constant System.Address := Private_Descriptor;
+      Attributes : aliased Security_Attributes :=
+        (Length              => C_DWord (Security_Attributes'Size / 8),
+         Security_Descriptor => Descriptor,
+         Inherit_Handle      => 0);
+      Handle     : System.Address;
+      Error      : C_DWord;
+      Ignored    : System.Address;
+   begin
+      Item := Hostkit.Descriptors.From_Native_Value (-1);
+      if Descriptor = System.Null_Address then
+         return Create_Error;
+      end if;
+      Handle := Hostkit.Win32.Create_File
+        (Name'Address, Generic_Write, File_Share_Read, Attributes'Address, Create_New,
+         File_Attribute_Normal, System.Null_Address);
+      Error := Get_Last_Error;
+      if Handle = Invalid_Handle_Value then
+         Hostkit.Errors.Set_Errno_From_Last_Error;
+      end if;
+      Ignored := Local_Free (Descriptor);
+      if Handle /= Invalid_Handle_Value then
+         Item := Hostkit.Descriptors.From_Native_Value
+           (Long_Long_Integer (System.Storage_Elements.To_Integer (Handle)));
+         return Created;
+      end if;
+      return (if Error in Error_Already_Exists | Error_File_Exists then Already_Exists else Create_Error);
+   exception
+      when others =>
+         return Create_Error;
+   end Create_File;
 
    function Ensure_Directory (Path : String) return Boolean is
       Outcome : constant Create_Outcome := Create_Directory (Path);

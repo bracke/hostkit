@@ -34,6 +34,20 @@ package Hostkit.Directory_Write_Access is
    --  @param State Restoration state to discard.
    procedure Release (State : in out Context);
 
+   --  Give every directory of the tree at Path, Path itself included, back to
+   --  its owner: mode 0700, so that the tree can be listed and removed. What
+   --  a program left read-only, or without any access, otherwise stays.
+   --
+   --  Each directory is looked up in the one above it, held open, and never
+   --  through a link; another volume mounted in the tree is not entered. A
+   --  file keeps its mode, which removing it does not ask for. For a tree
+   --  about to be removed: the modes there were are not kept.
+   --
+   --  @param Path The tree's directory; a link is refused.
+   --  @return True when every directory was granted. False when one was not,
+   --    and on Windows, whose directories have no owner bits to give back.
+   function Grant_Tree (Path : String) return Boolean;
+
 private
    type Context is limited record
       Descriptor : GNAT.OS_Lib.File_Descriptor := GNAT.OS_Lib.Invalid_FD;

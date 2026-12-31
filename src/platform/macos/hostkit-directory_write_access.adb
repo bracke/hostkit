@@ -100,4 +100,6 @@ package body Hostkit.Directory_Write_Access is
       State.Mode := 0;
       State.Restore := False;
    end Release;
+
+   function Grant_Tree (Path : String) return Boolean is separate;
 end Hostkit.Directory_Write_Access;

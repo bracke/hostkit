@@ -27,4 +27,11 @@ package body Hostkit.Directory_Listing is
          return False;
    end List;
 
+   function List (Folder : Hostkit.Descriptors.Descriptor; Entries : out Entry_Vectors.Vector) return Boolean is
+      pragma Unreferenced (Folder);
+   begin
+      Entries.Clear;
+      return False;
+   end List;
+
 end Hostkit.Directory_Listing;

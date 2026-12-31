@@ -2,8 +2,10 @@ with Hostkit.Errors;
 with Hostkit.Fs;
 with Hostkit.Win32;
 with Hostkit.Windows_Paths;
+with Interfaces;
 with Interfaces.C;
 with System;
+with System.Storage_Elements;
 
 --  FindFirstFileW and FindNextFileW over Path\*, through the long form:
 --  GNAT's Ada.Directories search refuses a folder past 260 characters, and
@@ -102,6 +104,33 @@ package body Hostkit.Directory_Listing is
             Ignored := Find_Close (Handle);
          end if;
          return False;
+   end List;
+
+   --  By the path the held directory has: Held_Entries holds it without
+   --  FILE_SHARE_DELETE, so that path stays its own until it is closed.
+   function List (Folder : Hostkit.Descriptors.Descriptor; Entries : out Entry_Vectors.Vector) return Boolean is
+      Object : constant HANDLE :=
+        System.Storage_Elements.To_Address
+          (System.Storage_Elements.Integer_Address
+             (Interfaces.Unsigned_64'Mod (Hostkit.Descriptors.Native_Value (Folder))));
+      Count  : C_DWord;
+   begin
+      Entries.Clear;
+      if not Hostkit.Descriptors.Is_Valid (Folder) then
+         return False;
+      end if;
+      Count := Get_Final_Path_Name (Object, System.Null_Address, 0, 0);
+      if Count = 0 then
+         Hostkit.Errors.Set_Errno_From_Last_Error;
+         return False;
+      end if;
+      declare
+         Buffer  : aliased Wide_String (1 .. Natural (Count) + 1);
+         Written : constant C_DWord := Get_Final_Path_Name (Object, Buffer'Address, Count + 1, 0);
+      begin
+         return Written /= 0 and then Written <= Count
+           and then List (Hostkit.Windows_Paths.To_UTF_8 (Buffer (1 .. Natural (Written))), Entries);
+      end;
    end List;
 
 end Hostkit.Directory_Listing;

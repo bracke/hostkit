@@ -16,4 +16,10 @@ package body Hostkit.Directory_Write_Access is
    begin
       null;
    end Release;
+
+   function Grant_Tree (Path : String) return Boolean is
+      pragma Unreferenced (Path);
+   begin
+      return False;
+   end Grant_Tree;
 end Hostkit.Directory_Write_Access;

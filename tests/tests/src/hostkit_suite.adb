@@ -578,6 +578,18 @@ package body Hostkit_Suite is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   procedure Test_Held_Entries
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
+   procedure Test_Grant_Tree
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
+   procedure Test_Private_File
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    procedure Test_Read_Beneath
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
@@ -1070,6 +1082,15 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_Read_Beneath'Access,
          "fs : a file below a root is read without following a link on the way");
+      Register_Routine
+        (T, Test_Held_Entries'Access,
+         "held entries : names are looked up in the directory held, never through a link");
+      Register_Routine
+        (T, Test_Grant_Tree'Access,
+         "directory write access : a tree its owner was kept out of can be removed again");
+      Register_Routine
+        (T, Test_Private_File'Access,
+         "private paths : a file is created for its owner alone");
       Register_Routine
         (T, Test_Parent_Watch'Access,
          "parent watch : an orphan that asked to end with its parent ends");

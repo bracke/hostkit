@@ -177,6 +177,10 @@ package body Hostkit.Private_Paths is
          return Create_Error;
    end Create_Directory;
 
+   function Create_File
+     (Path : String;
+      Item : out Hostkit.Descriptors.Descriptor) return Create_Outcome is separate;
+
    function Ensure_Directory (Path : String) return Boolean is
    begin
       case Create_Directory (Path) is
