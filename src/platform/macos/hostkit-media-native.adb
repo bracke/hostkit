@@ -154,7 +154,7 @@ package body Hostkit.Media.Native is
       Put (Artist, Label (To_String (State.Artist)));
       Put (Elapsed, Number (C.double (State.Position) / 1.0E6));
       Put (Duration_Key, Number (C.double (State.Length) / 1.0E6));
-      Put (Rate, Number (if State.State = Playing then 1.0 else 0.0));
+      Put (Rate, Number (if State.State = Playing then C.double (State.Rate) else 0.0));
       Set (Center, Sel ("setNowPlayingInfo:"), Info);
       Integer_Arg (Center, Sel ("setPlaybackState:"), (case State.State is
                      when Playing => 1, when Paused => 2, when Stopped => 3));
@@ -164,6 +164,7 @@ package body Hostkit.Media.Native is
       Pool : constant Ptr := Get (Obj ("NSAutoreleasePool"), Sel ("new"));
       Refresh : constant Boolean := not Active or else Previous_State.Generation /= State.Generation
         or else Previous_State.State /= State.State or else Previous_State.Menu /= State.Menu
+        or else Previous_State.Rate /= State.Rate
         or else Previous_State.Has_Next /= State.Has_Next or else Previous_State.Has_Previous /= State.Has_Previous
         or else Previous_State.Can_Play /= State.Can_Play
           or else abs (Previous_State.Position - State.Position) >= 500_000;

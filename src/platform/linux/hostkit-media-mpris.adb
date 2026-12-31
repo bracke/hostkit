@@ -233,9 +233,9 @@ package body Hostkit.Media.Mpris is
          Label ("PlaybackStatus", (case Current.State is
                   when Stopped => "Stopped", when Playing => "Playing", when Paused => "Paused"));
          Level ("Volume", Current.Volume);
-         Level ("Rate", 1.0);
-         Level ("MinimumRate", 1.0);
-         Level ("MaximumRate", 1.0);
+         Level ("Rate", Current.Rate);
+         Level ("MinimumRate", Current.Minimum_Rate);
+         Level ("MaximumRate", Current.Maximum_Rate);
          Flag ("CanControl", True);
          Flag ("CanGoNext", Current.Has_Next);
          Flag ("CanGoPrevious", Current.Has_Previous);
@@ -317,7 +317,7 @@ package body Hostkit.Media.Mpris is
      "<property name='PlaybackStatus' type='s' access='read'/>" &
      "<property name='Metadata' type='a{sv}' access='read'/>" &
      "<property name='Position' type='x' access='read'/>" &
-     "<property name='Rate' type='d' access='read'/>" &
+     "<property name='Rate' type='d' access='readwrite'/>" &
      "<property name='Volume' type='d' access='readwrite'/>" &
      "<property name='MaximumRate' type='d' access='read'/>" &
      "<property name='MinimumRate' type='d' access='read'/>" &
@@ -431,15 +431,24 @@ package body Hostkit.Media.Mpris is
                   raise Error_Status;
                elsif Method = "GetAll" or else (Method = "Get" and then K /= "") then
                   Write_Properties (Reply, Target, K);
-               elsif Method = "Set" and then Target = Player and then K = "Volume" then
+               elsif Method = "Set" and then Target = Player and then K in "Volume" | "Rate" then
                   if Message_Enter_Container (Msg, 'v', Z ("d")) <= 0
                     or else Message_Read_Basic (Msg, 'd', Candidate.Level'Address) <= 0
                     or else not Candidate.Level'Valid
                   then
                      raise Error_Status;
                   end if;
-                  Candidate.Level := Long_Float'Max (0.0, Long_Float'Min (1.0, Candidate.Level));
-                  Candidate.Action := Set_Volume;
+                  if K = "Volume" then
+                     Candidate.Level := Long_Float'Max (0.0, Long_Float'Min (1.0, Candidate.Level));
+                     Candidate.Action := Set_Volume;
+                  elsif Candidate.Level = 0.0 then
+                     --  MPRIS treats zero as a pause request. Keep the configured rate for resume.
+                     Candidate.Action := Pause;
+                  elsif Candidate.Level in Current.Minimum_Rate .. Current.Maximum_Rate then
+                     Candidate.Action := Set_Rate;
+                  else
+                     raise Error_Status;
+                  end if;
                else
                   raise Error_Status;
                end if;

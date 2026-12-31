@@ -27,6 +27,9 @@ package Hostkit.Media is
    --  @field Position Consumed time in microseconds.
    --  @field Length Duration in microseconds or zero when unknown.
    --  @field Volume Linear gain with unity at 1.0.
+   --  @field Rate Configured playback multiplier, including when paused.
+   --  @field Minimum_Rate Lowest available playback multiplier.
+   --  @field Maximum_Rate Highest available playback multiplier.
    --  @field Seekable Absolute and relative positioning available.
    --  @field Can_Play The application can start playback.
    --  @field Has_Next The application can advance.
@@ -39,6 +42,7 @@ package Hostkit.Media is
       Generation : Natural := 0;
       Position, Length : Long_Long_Integer := 0;
       Volume : Long_Float := 1.0;
+      Rate, Minimum_Rate, Maximum_Rate : Long_Float := 1.0;
       Seekable, Can_Play, Has_Next, Has_Previous : Boolean := False;
    end record;
    --  @enum None No request available.
@@ -54,11 +58,12 @@ package Hostkit.Media is
    --  @enum Seek Adjust the position by a signed offset.
    --  @enum Set_Position Seek to an absolute time.
    --  @enum Set_Volume Change the linear gain.
+   --  @enum Set_Rate Change the playback multiplier within the advertised bounds.
    type Request is (None, Show, Browse, Quit, Play, Pause, Toggle, Stop, Next, Previous,
-                    Seek, Set_Position, Set_Volume);
+                    Seek, Set_Position, Set_Volume, Set_Rate);
    --  @field Action Validated request for the application's own dispatch loop.
    --  @field Microseconds Signed offset for Seek or absolute time for Set_Position.
-   --  @field Level Requested linear gain for Set_Volume.
+   --  @field Level Requested linear gain for Set_Volume or multiplier for Set_Rate.
    type Event is record
       Action : Request := None;
       Microseconds : Long_Long_Integer := 0;
