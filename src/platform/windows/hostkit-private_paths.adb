@@ -203,6 +203,18 @@ package body Hostkit.Private_Paths is
       Owner_Is_User : Boolean := False;
       Ok : Boolean;
       Ignored : System.Address;
+
+      --  Put Private_Sddl's DACL on the entry; False with the call's errno.
+      function Give_Dacl return Boolean is
+         Status : constant C_DWord := Set_Security_Info
+           (Handle, Se_File_Object,
+            Dacl_Security_Information + Protected_Dacl_Information,
+            System.Null_Address, System.Null_Address, Dacl,
+            System.Null_Address);
+      begin
+         Hostkit.Windows_Errors.Set_Errno_From (Interfaces.Unsigned_32 (Status));
+         return Status = 0;
+      end Give_Dacl;
    begin
       if not Keeps_Access_Control (Handle) then
          return True;
@@ -231,20 +243,15 @@ package body Hostkit.Private_Paths is
          end if;
       end if;
       if Ok then
-         declare
-            Status : constant C_DWord := Set_Security_Info
-              (Handle, Se_File_Object,
-               Dacl_Security_Information + Protected_Dacl_Information,
-               System.Null_Address, System.Null_Address, Dacl,
-               System.Null_Address);
-         begin
-            Ok := Status = 0;
-            Hostkit.Windows_Errors.Set_Errno_From (Interfaces.Unsigned_32 (Status));
-         end;
+         Ok := Give_Dacl;
       end if;
-      --  After the DACL, which is what grants the owner WRITE_OWNER.
+      --  After the DACL, which is what grants the owner WRITE_OWNER. A new
+      --  owner leaves an ACE for OWNER RIGHTS inherit-only (Windows sees to
+      --  it that a former owner's terms do not bind the next), and a file
+      --  then opens for nobody: so the DACL is given once more, by the handle
+      --  that may already write it.
       if Ok and then not Owner_Is_User then
-         Ok := Give_To (Handle, Token_Sid (User_Buffer));
+         Ok := Give_To (Handle, Token_Sid (User_Buffer)) and then Give_Dacl;
       end if;
       if Descriptor /= System.Null_Address then
          Ignored := Local_Free (Descriptor);

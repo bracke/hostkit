@@ -144,6 +144,10 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Fixed
 
+- **A file made private by an elevated Windows process opens again.** `Private_Paths` gives such a
+  file to its user, and the change of owner left the access entry inherit-only, so that nobody
+  could read, rename or write it. The access list is now given once more after the owner.
+
 - **A shared hostkit links on Windows and macOS.** The system libraries were named only for the
   program that links a static hostkit, so building the library with
   `HOSTKIT_LIBRARY_TYPE=relocatable` failed there with undefined references. CI now builds the

@@ -46,6 +46,17 @@ begin
      (Hostkit.Metadata.Private_To_Current_User (Directory),
       "so is a hardened directory");
 
+   --  Private is not shut: its user reads, renames and deletes it, also
+   --  where an elevated process made it and it changed hands.
+   Descriptor := GNAT.OS_Lib.Open_Read_Write (File_Path, GNAT.OS_Lib.Binary);
+   Assert (Descriptor /= GNAT.OS_Lib.Invalid_FD, "a restricted file opens for its user");
+   GNAT.OS_Lib.Close (Descriptor);
+   Descriptor := GNAT.OS_Lib.Invalid_FD;
+   GNAT.OS_Lib.Rename_File (File_Path, File_Path & ".moved", Available);
+   Assert (Available, "a restricted file is renamed by its user");
+   GNAT.OS_Lib.Rename_File (File_Path & ".moved", File_Path, Available);
+   Assert (Available, "a restricted file is renamed back");
+
    if Hostkit.Metadata.Permissions_Supported
      and then Hostkit.Metadata.Mode_Bits_Are_Native
    then
