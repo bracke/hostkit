@@ -17,6 +17,9 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- `Fs.Templates_Directory` says where the files a new file may start as are: what the desktop
+  calls that folder on Linux (`user-dirs.dirs`, read by `User_Folders`), the profile's on Windows,
+  `~/Templates` on macOS.
 - `Spawn.Observe_Exit` no longer takes a stopped child for one that ended, which macOS reports
   though only ended ones are asked for.
 - `Errors.Already_Exists` (EEXIST) is a cause of its own, so a caller whose exclusive create

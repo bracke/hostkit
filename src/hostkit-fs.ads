@@ -916,6 +916,15 @@ package Hostkit.Fs is
    --  @return The directory, or "" where the host will not say.
    function Config_Directory return String;
 
+   --  Where the user's templates are: the files a new file may start as. Each
+   --  host its own: on Linux what the desktop calls it, in the user's
+   --  language (XDG_TEMPLATES_DIR in user-dirs.dirs, else ~/Templates); on
+   --  Windows the profile's Templates folder; on macOS, which has none of its
+   --  own, ~/Templates. Not checked for existence.
+   --
+   --  @return The directory, or "" where the host says there is none.
+   function Templates_Directory return String;
+
    --  Where this host keeps per-user logs -- what a program wrote down about
    --  what went wrong, for the user (or whoever helps them) to read later.
    --  A windowed program started from a menu has nowhere else to say it: on

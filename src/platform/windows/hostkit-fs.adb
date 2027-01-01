@@ -1387,6 +1387,13 @@ package body Hostkit.Fs is
       return Application_Data_Directory;
    end Config_Directory;
 
+   --  FOLDERID_Templates, by its default place in the roaming profile.
+   function Templates_Directory return String is
+      Base : constant String := Application_Data_Directory;
+   begin
+      return (if Base = "" then "" else Base & "\Microsoft\Windows\Templates");
+   end Templates_Directory;
+
    --  LOCALAPPDATA, as for a cache: a machine's errors stay on that machine.
    function Log_Directory return String is
    begin

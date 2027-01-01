@@ -319,6 +319,11 @@ package body Hostkit.Fs is
       return "";
    end Config_Directory;
 
+   function Templates_Directory return String is
+   begin
+      return "";
+   end Templates_Directory;
+
    function Log_Directory return String is
    begin
       return "";
