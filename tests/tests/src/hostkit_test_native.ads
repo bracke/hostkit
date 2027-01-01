@@ -1,6 +1,6 @@
 with Interfaces;
 
-private with System;
+with System;
 
 --  Fixture code only one host can link: the Windows API a test needs to set
 --  up a state that hostkit's own calls must then cope with. Each host brings
@@ -89,6 +89,20 @@ package Hostkit_Test_Native is
    --  @param Process_Id The child.
    --  @return Exited, Not_A_Child or Cannot_Wait, as above.
    function Await_Exit_Uncollected (Process_Id : Integer) return Exit_Wait;
+
+   --  Load a shared library by name: dlopen with RTLD_NOW on POSIX.
+   --
+   --  @param Name The library's file name.
+   --  @return Its handle; Null_Address when it is not there, or on a host
+   --    without dlopen (Windows).
+   function Open_Library (Name : String) return System.Address;
+
+   --  Find a subprogram of a library Open_Library loaded: dlsym on POSIX.
+   --
+   --  @param Library The library's handle.
+   --  @param Name The symbol.
+   --  @return Its address; Null_Address when it is not there, or on Windows.
+   function Find_Symbol (Library : System.Address; Name : String) return System.Address;
 
 private
 

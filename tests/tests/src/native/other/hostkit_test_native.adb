@@ -91,4 +91,21 @@ package body Hostkit_Test_Native is
       end loop;
    end Await_Exit_Uncollected;
 
+   function Open_Library (Name : String) return System.Address is
+      function C_Dlopen (Name : System.Address; Flags : Interfaces.C.int) return System.Address
+        with Import, Convention => C, External_Name => "dlopen";
+      Now    : constant Interfaces.C.int := 2;
+      C_Name : aliased constant String := Name & ASCII.NUL;
+   begin
+      return C_Dlopen (C_Name'Address, Now);
+   end Open_Library;
+
+   function Find_Symbol (Library : System.Address; Name : String) return System.Address is
+      function C_Dlsym (Library, Name : System.Address) return System.Address
+        with Import, Convention => C, External_Name => "dlsym";
+      C_Name : aliased constant String := Name & ASCII.NUL;
+   begin
+      return C_Dlsym (Library, C_Name'Address);
+   end Find_Symbol;
+
 end Hostkit_Test_Native;

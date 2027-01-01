@@ -212,4 +212,17 @@ package body Hostkit_Test_Native is
       return Cannot_Wait;
    end Await_Exit_Uncollected;
 
+   --  Windows has neither dlopen nor the X11 libraries the tests load.
+   function Open_Library (Name : String) return System.Address is
+      pragma Unreferenced (Name);
+   begin
+      return System.Null_Address;
+   end Open_Library;
+
+   function Find_Symbol (Library : System.Address; Name : String) return System.Address is
+      pragma Unreferenced (Library, Name);
+   begin
+      return System.Null_Address;
+   end Find_Symbol;
+
 end Hostkit_Test_Native;

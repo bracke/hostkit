@@ -4,6 +4,7 @@ with Ada.Strings.Fixed;
 with Ada.Unchecked_Conversion;
 with Interfaces.C.Strings;
 with System.Storage_Elements;
+with Hostkit_Test_Native;
 with Hostkit_Test_Skips;
 
 --  Linux: Put takes a selection and a thread answers for it. A private
@@ -27,10 +28,6 @@ is
    Selection_Name : constant String := "HOSTKIT_TEST_SELECTION";
    E_Acute : constant String := Character'Val (16#C3#) & Character'Val (16#A9#);
 
-   function dlopen (Name : C.Strings.chars_ptr; Flags : C.int) return System.Address
-     with Import, Convention => C, External_Name => "dlopen";
-   function dlsym (Handle : System.Address; Name : C.Strings.chars_ptr) return System.Address
-     with Import, Convention => C, External_Name => "dlsym";
    procedure free (Block : System.Address)
      with Import, Convention => C, External_Name => "free";
 
@@ -72,11 +69,8 @@ is
    function Get (Name : String) return Subprogram;
    function Get (Name : String) return Subprogram is
       function Convert is new Ada.Unchecked_Conversion (System.Address, Subprogram);
-      Text : C.Strings.chars_ptr := C.Strings.New_String (Name);
-      Found : constant System.Address := dlsym (Library, Text);
    begin
-      C.Strings.Free (Text);
-      return Convert (Found);
+      return Convert (Hostkit_Test_Native.Find_Symbol (Library, Name));
    end Get;
 begin
    if Hostkit.Host.Current /= Hostkit.Host.Linux then
@@ -86,12 +80,7 @@ begin
       Hostkit_Test_Skips.Skip ("Test_Formatted_Text_Is_Served_On_X11", "needs an X display");
       return;
    end if;
-   declare
-      Name : C.Strings.chars_ptr := C.Strings.New_String ("libxcb.so.1");
-   begin
-      Library := dlopen (Name, 2);
-      C.Strings.Free (Name);
-   end;
+   Library := Hostkit_Test_Native.Open_Library ("libxcb.so.1");
    Assert (Library /= System.Null_Address, "libxcb");
    declare
       function Get_Connect is new Get (Connect_Function);
