@@ -17,6 +17,8 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- `Spawn.Observe_Exit` no longer takes a stopped child for one that ended, which macOS reports
+  though only ended ones are asked for.
 - `Errors.Already_Exists` (EEXIST) is a cause of its own, so a caller whose exclusive create
   is refused knows the name was taken, though it is free again by the time it looks.
 - `Process.Run_Captured (Empty_Environment => True)` starts a program by its path with no

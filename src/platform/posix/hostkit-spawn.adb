@@ -601,11 +601,16 @@ package body Hostkit.Spawn is
 
    function Observe_Exit (Item : Process_Handle; Exited : out Boolean) return Boolean is
       --  Both supported 64-bit POSIX ABIs fit siginfo_t in 128 bytes and
-      --  require long alignment. Only si_pid is read; its offset is host-specific.
+      --  require long alignment. Read are si_pid, whose offset is host-specific,
+      --  and si_code, which is the third word on both: why the child is reported.
       type Wait_Info is array (0 .. 31) of aliased C_Int
         with Convention => C, Alignment => Interfaces.C.long'Alignment;
       function Waitid (Kind : C_Int; Id : Interfaces.C.unsigned; Info : System.Address; Flags : C_Int) return C_Int
         with Import => True, Convention => C, External_Name => "waitid";
+      Siginfo_Code_Index : constant := 2;
+      Cld_Exited : constant := 1;
+      Cld_Killed : constant := 2;
+      Cld_Dumped : constant := 3;
       Info : aliased Wait_Info := [others => 0];
       Answer : C_Int;
    begin
@@ -622,7 +627,9 @@ package body Hostkit.Spawn is
       if Answer /= 0 then
          return False;
       end if;
-      Exited := Info (Hostkit.Posix_Abi.Siginfo_Pid_Index) = C_Int (Item.Id);
+      --  macOS reports a stopped child too, though only ended ones are asked for.
+      Exited := Info (Hostkit.Posix_Abi.Siginfo_Pid_Index) = C_Int (Item.Id)
+        and then Info (Siginfo_Code_Index) in Cld_Exited | Cld_Killed | Cld_Dumped;
       return True;
    end Observe_Exit;
 
