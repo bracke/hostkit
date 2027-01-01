@@ -148,6 +148,10 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Fixed
 
+- On Windows a private entry, and what a private folder holds, reads as its owner's
+  (`File_Permission_Bits`): its one access entry is for OWNER RIGHTS, which was taken for nobody,
+  so the mode read 0, and given to another file locked that file's owner out.
+
 - **A file made private by an elevated Windows process opens again.** `Private_Paths` gives such a
   file to its user, and the change of owner left the access entry inherit-only, so that nobody
   could read, rename or write it. The access list is now given once more after the owner.

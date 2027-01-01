@@ -27,11 +27,18 @@ is
      [Win_World_Sid, Win_Authenticated_User_Sid, Win_Builtin_Users_Sid];
    Other_Sids   : Other_Sid_List := [others => [others => Interfaces.C.nul]];
    Other_Known  : array (Other_Sid_List'Range) of Boolean := [others => False];
+   Owner_Rights        : aliased Sid_Buffer := [others => Interfaces.C.nul];
+   Owner_Rights_Length : aliased C_DWord := C_DWord (Sid_Buffer'Length);
+   Owner_Rights_Known  : constant Boolean :=
+     Create_Well_Known_Sid
+       (Win_Creator_Owner_Rights_Sid, System.Null_Address, Owner_Rights (1)'Address, Owner_Rights_Length'Access) /= 0;
    First_Allow  : Natural := 0;
 
    function Class_Of (Sid : System.Address) return Access_Class is
    begin
-      if Has_Owner and then Equal_Sid (Sid, Owner) /= 0 then
+      if (Has_Owner and then Equal_Sid (Sid, Owner) /= 0)
+        or else (Owner_Rights_Known and then Equal_Sid (Sid, Owner_Rights (1)'Address) /= 0)
+      then
          return Owner_Class;
       elsif Has_Group and then Equal_Sid (Sid, Group) /= 0 then
          return Group_Class;

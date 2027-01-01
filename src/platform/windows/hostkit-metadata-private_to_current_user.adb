@@ -1,8 +1,5 @@
 separate (Hostkit.Metadata)
 function Private_To_Current_User (Path : String) return Boolean is
-   --  WELL_KNOWN_SID_TYPE: WinCreatorOwnerRightsSid, OWNER RIGHTS (S-1-3-4),
-   --  the trustee of Hostkit.Private_Paths' one ACE, "D:P(A;OICI;FA;;;OW)".
-   Win_Creator_Owner_Rights_Sid : constant C_Int := 71;
    --  Where an ACE's SID starts: past its header and its access mask.
    Ace_Sid_Offset : constant := 8;
 

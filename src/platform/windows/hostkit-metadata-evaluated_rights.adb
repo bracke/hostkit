@@ -4,7 +4,8 @@ function Evaluated_Rights (Acl, Sid, Everyone, Member_Of : System.Address) retur
    Granted     : C_DWord := 0;
    Denied      : C_DWord := 0;
    Signed_In   : constant Boolean := Member_Of /= System.Null_Address;
-   Kinds       : constant array (1 .. 2) of C_Int := [Win_Authenticated_User_Sid, Win_Builtin_Users_Sid];
+   Kinds       : constant array (1 .. 3) of C_Int :=
+     [Win_Authenticated_User_Sid, Win_Builtin_Users_Sid, Win_Creator_Owner_Rights_Sid];
    Groups      : array (Kinds'Range) of aliased Sid_Buffer := [others => [others => Interfaces.C.nul]];
    Known       : array (Kinds'Range) of Boolean := [others => False];
 

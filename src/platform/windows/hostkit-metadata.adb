@@ -660,8 +660,9 @@ package body Hostkit.Metadata is
    --  ACE by ACE, a right decided by the first allow or deny that names it --
    --  where an ACE names Sid, Everyone (S-1-1-0) or Member_Of. For the
    --  owner, Member_Of is the primary group, and Authenticated Users and
-   --  BUILTIN\Users count too: the groups an account it is signed in as is
-   --  in. Body below, by Specific_Rights.
+   --  BUILTIN\Users count too, the groups an account it is signed in as is
+   --  in, and so does OWNER RIGHTS, which is the owner itself. Body below,
+   --  by Specific_Rights.
    function Evaluated_Rights (Acl, Sid, Everyone, Member_Of : System.Address) return C_DWord;
 
    --  The rwx triplet Acl grants Sid, as File_Permission_Bits reads one; 0
@@ -773,12 +774,16 @@ package body Hostkit.Metadata is
 
    Win_Authenticated_User_Sid : constant C_Int := 17;
    Win_Builtin_Users_Sid      : constant C_Int := 27;
+   --  OWNER RIGHTS (S-1-3-4): whoever owns the entry, the trustee of
+   --  Hostkit.Private_Paths' one ACE, "D:P(A;OICI;FA;;;OW)", and of each
+   --  ACE an entry inherits from a private folder.
+   Win_Creator_Owner_Rights_Sid : constant C_Int := 71;
 
    --  ERROR_NOT_SUPPORTED: no DACL this edit can write gives the mode.
    Error_Not_Supported : constant Interfaces.Unsigned_32 := 50;
 
    --  The class of a mode's triplets an ACE's trustee stands for. The owner
-   --  and the primary group are their SIDs. "Other" is Everyone,
+   --  (OWNER RIGHTS too) and the primary group are their SIDs. "Other" is Everyone,
    --  Authenticated Users and BUILTIN\Users: the groups every account, or
    --  every one signed in, is in -- which is how an inherited ACE grants
    --  everybody a right. Every other trustee (SYSTEM, the Administrators,
