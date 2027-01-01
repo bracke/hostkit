@@ -17,6 +17,10 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- `Process.Run_Captured (Empty_Environment => True)` starts a program by its path with no
+  environment at all: through `/usr/bin/env -i` on POSIX, with an empty block on Windows,
+  which has no such launcher.
+
 - **`Hostkit.Held_Entries`: working inside a directory held open.** `Open` holds a file or
   directory without following a link and says which it is; `Open_In`, `Create_In`, `Move_In` and
   `Delete_In` name entries in the directory held, so a path swapped for a link meanwhile leads

@@ -262,9 +262,12 @@ package body Hostkit.Native is
       Poll              : Hostkit.Process.Poll_Hook;
       Started_Notice    : Hostkit.Process.Started_Hook;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Hostkit.Process.Process_Outcome
    is
+      --  Hostkit.Process starts such a program through env -i.
+      pragma Unreferenced (Empty_Environment);
       use type Interfaces.C.Strings.chars_ptr;
 
       type C_Argv is array (Natural range <>) of aliased Interfaces.C.Strings.chars_ptr

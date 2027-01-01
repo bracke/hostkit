@@ -84,11 +84,14 @@ package body Hostkit.Native is
       Poll              : Hostkit.Process.Poll_Hook;
       Started_Notice    : Hostkit.Process.Started_Hook;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Hostkit.Process.Process_Outcome
    is
       --  No shell stands for the group here: nothing to clean.
       pragma Unreferenced (Clean_Wrapper);
+      --  Hostkit.Process starts such a program through env -i.
+      pragma Unreferenced (Empty_Environment);
       use type Interfaces.C.Strings.chars_ptr;
 
       subtype C_Int is Interfaces.C.int;

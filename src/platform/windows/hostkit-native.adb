@@ -363,7 +363,8 @@ package body Hostkit.Native is
       Poll              : Hostkit.Process.Poll_Hook;
       Started_Notice    : Hostkit.Process.Started_Hook;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Hostkit.Process.Process_Outcome
    is
       --  No shell stands for the group here: nothing to clean.
@@ -424,6 +425,10 @@ package body Hostkit.Native is
       end Feed;
 
       Wide_Command : aliased Wide_String := Wide (Command_Line);
+
+      --  An empty environment block: no entry, then the block's own end.
+      No_Variables : aliased constant Wide_String := [1 .. 2 => Wide_Character'Val (0)];
+      Create_Unicode_Environment : constant C_DWord := 16#0000_0400#;
 
       --  CreateProcessW takes no \\?\ form and no directory past 258
       --  characters: a longer one goes by its short (8.3) name.
@@ -564,8 +569,10 @@ package body Hostkit.Native is
             --  refused, and TRUE without one would hand over everything.
             Inherit_Handles    => Inherit_Handles (Attributes),
             Creation_Flags     =>
-              (if Job /= System.Null_Address then Create_Suspended else 0) + Extended_Startup_Info_Present,
-            Environment        => System.Null_Address,
+              (if Job /= System.Null_Address then Create_Suspended else 0)
+              + (if Empty_Environment then Create_Unicode_Environment else 0)
+              + Extended_Startup_Info_Present,
+            Environment        => (if Empty_Environment then No_Variables'Address else System.Null_Address),
             Current_Directory  =>
               (if Working_Directory = "" then System.Null_Address else Wide_Dir'Address),
             Startup            => Extended'Access,

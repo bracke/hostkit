@@ -52,7 +52,8 @@ private package Hostkit.Native is
       Poll              : Hostkit.Process.Poll_Hook;
       Started_Notice    : Hostkit.Process.Started_Hook;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Hostkit.Process.Process_Outcome;
 
    --  Ask a process, by id, to stop. See Hostkit.Process.Request_Stop.

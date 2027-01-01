@@ -533,6 +533,7 @@ package body Hostkit_Suite is
    --  A clean wrapper holds no environment of the caller's: what the
    --  program can read of its parent says nothing it was not given.
    procedure Test_Clean_Wrapper (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+   procedure Test_Empty_Environment (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Accessible_By_Others (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
@@ -1132,6 +1133,8 @@ package body Hostkit_Suite is
          "spawn : releasing a Windows group ends what its leader left running");
       Register_Routine
         (T, Test_Clean_Wrapper'Access, "process : a clean wrapper holds none of the caller's environment");
+      Register_Routine
+        (T, Test_Empty_Environment'Access, "process : a program is started with no environment at all");
       Register_Routine
         (T, Test_The_Host_Answers_For_Its_Own_Trash'Access,
          "trash : a host with no trash of its own declines and leaves the file alone");

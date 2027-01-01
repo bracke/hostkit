@@ -256,7 +256,8 @@ package body Hostkit.Process is
       Poll              : Poll_Hook := null;
       Started           : Started_Hook := null;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Process_Outcome
    is
       Nothing : Process_Outcome;
@@ -285,10 +286,27 @@ package body Hostkit.Process is
          return Nothing;
       end if;
 
+      if Empty_Environment and then Hostkit.Host."/=" (Hostkit.Host.Current, Hostkit.Host.Windows) then
+         --  Started by path alone, and never as one of env's assignments.
+         if Ada.Strings.Fixed.Index (Program, "/") = 0 or else Ada.Strings.Fixed.Index (Program, "=") > 0 then
+            return Nothing;
+         end if;
+         declare
+            Words : String_Vectors.Vector := Arguments;
+         begin
+            Words.Prepend (To_Unbounded_String (Program));
+            Words.Prepend (To_Unbounded_String ("-i"));
+            return Hostkit.Native.Run_Captured
+                     ("/usr/bin/env", Words, Working_Directory, Stdin_Path,
+                      Stdout_Path, Stderr_Path, Timeout_Ms, Cancelled, Poll, Started,
+                      Whole_Group, Clean_Wrapper);
+         end;
+      end if;
+
       return Hostkit.Native.Run_Captured
                (Program, Arguments, Working_Directory, Stdin_Path,
                 Stdout_Path, Stderr_Path, Timeout_Ms, Cancelled, Poll, Started,
-                Whole_Group, Clean_Wrapper);
+                Whole_Group, Clean_Wrapper, Empty_Environment);
    exception
       when others =>
          return Nothing;

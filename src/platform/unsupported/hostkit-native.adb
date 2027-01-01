@@ -41,10 +41,11 @@ package body Hostkit.Native is
       Poll              : Hostkit.Process.Poll_Hook;
       Started_Notice    : Hostkit.Process.Started_Hook;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Hostkit.Process.Process_Outcome
    is
-      pragma Unreferenced (Whole_Group, Clean_Wrapper);
+      pragma Unreferenced (Whole_Group, Clean_Wrapper, Empty_Environment);
       pragma Unreferenced
         (Program, Arguments, Working_Directory, Stdin_Path, Stdout_Path, Stderr_Path,
          Timeout_Ms, Cancelled, Poll, Started_Notice);

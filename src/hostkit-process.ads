@@ -323,6 +323,13 @@ package Hostkit.Process is
    --                       not dumpable or the program runs in a process
    --                       namespace of its own. Linux; elsewhere there is
    --                       no such shell, and it is ignored.
+   --  @param Empty_Environment Start the program with no environment at all.
+   --                           Program is then its path, as there is no PATH
+   --                           to find it by. On POSIX /usr/bin/env -i
+   --                           starts it, so a path with a '=' in it, which
+   --                           env would take for a variable, is not
+   --                           started; on Windows it is given an empty
+   --                           environment block.
    --  @return What became of it. Timed_Out says the deadline (or a cancellation) ended it,
    --          rather than the program deciding to stop.
    function Run_Captured
@@ -337,7 +344,8 @@ package Hostkit.Process is
       Poll              : Poll_Hook := null;
       Started           : Started_Hook := null;
       Whole_Group       : Boolean := False;
-      Clean_Wrapper     : Boolean := False)
+      Clean_Wrapper     : Boolean := False;
+      Empty_Environment : Boolean := False)
       return Process_Outcome;
 
    --  Start whatever the host thinks this path is: a document in its default
