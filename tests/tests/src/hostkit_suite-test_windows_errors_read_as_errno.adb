@@ -45,6 +45,7 @@ begin
       Assert (HE.Code_Of (HE.Read_Only_Filesystem) = Errno_Of (19), "write protection reads as read-only");
       Assert (HE.Code_Of (HE.Name_Too_Long) = Errno_Of (206), "a name too long reads as Name_Too_Long");
       Assert (HE.Code_Of (HE.Too_Many_Links) = Errno_Of (1142), "a link limit reads as Too_Many_Links");
+      Assert (HE.Code_Of (HE.Already_Exists) = Errno_Of (80), "a taken name reads as Already_Exists");
    end if;
 
    --  A refused create says why through errno on every host -- on Windows

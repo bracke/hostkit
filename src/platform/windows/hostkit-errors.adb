@@ -16,7 +16,8 @@ package body Hostkit.Errors is
          when Busy                 => 16,
          when Text_Busy            => 139,
          when Name_Too_Long        => 38,
-         when Too_Many_Links       => 31);
+         when Too_Many_Links       => 31,
+         when Already_Exists       => 17);
 
    --  Into the C runtime's own errno, which GNAT.OS_Lib.Errno reads back.
    procedure Set_Errno_From_Last_Error is

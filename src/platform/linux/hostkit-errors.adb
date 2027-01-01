@@ -11,7 +11,8 @@ package body Hostkit.Errors is
          when Busy                 => 16,
          when Text_Busy            => 26,
          when Name_Too_Long        => 36,
-         when Too_Many_Links       => 31);
+         when Too_Many_Links       => 31,
+         when Already_Exists       => 17);
 
    --  POSIX calls set errno themselves.
    procedure Set_Errno_From_Last_Error is null;

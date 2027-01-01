@@ -19,7 +19,10 @@ package Hostkit.Errors is
       Name_Too_Long,
       --  A file at its hard-link limit (EMLINK): the link is refused for
       --  that file alone, where the volume still takes links to others.
-      Too_Many_Links);
+      Too_Many_Links,
+      --  The name asked for is taken (EEXIST): what an exclusive create, a
+      --  folder's making or a no-replace rename is refused for.
+      Already_Exists);
 
    --  The errno value this host uses for a cause.
    --
