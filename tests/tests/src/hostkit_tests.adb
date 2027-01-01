@@ -23,6 +23,10 @@ begin
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       return;
    end if;
+   --  And what it makes is owned as an elevated process's is, where it is one.
+   if Hostkit_Test_Native.Own_As_Administrators then
+      Ada.Text_IO.Put_Line ("Elevated: what the tests make belongs to Administrators");
+   end if;
    if Run (Reporter) /= AUnit.Success then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
    end if;

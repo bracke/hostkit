@@ -44,6 +44,7 @@ package body Hostkit_Test_Native is
    end Handle_Inheritance;
 
    function Drop_Backup_Privileges return Boolean is (True);
+   function Own_As_Administrators return Boolean is (False);
 
    function Await_Exit_Uncollected (Process_Id : Integer) return Exit_Wait is
       use type Interfaces.C.int;

@@ -29,6 +29,32 @@ begin
      (Hostkit.Private_Paths.Ensure_Directory (Directory),
       "an existing owned directory can be hardened");
 
+   --  One made without its access said, as any program makes a folder: an
+   --  elevated process's is Administrators' until it is hardened. Also below
+   --  a private folder, whose access it takes.
+   Delete_Tree_If_Present (Directory);
+   Ada.Directories.Create_Directory (Directory);
+   for Place of Hostkit.String_Vectors.Vector'
+     [Ada.Strings.Unbounded.To_Unbounded_String (Directory),
+      Ada.Strings.Unbounded.To_Unbounded_String
+        (Hostkit.Fs.Create_Temporary_Directory ("hk-private-parent"))]
+   loop
+      declare
+         Parent : constant String := Ada.Strings.Unbounded.To_String (Place);
+         Folder : constant String := Parent & "/ordinary";
+      begin
+         Ada.Directories.Create_Directory (Folder);
+         Ada.Directories.Create_Directory (Folder & "/inner");
+         Available := Hostkit.Private_Paths.Ensure_Directory (Folder);
+         Assert (Available, "an ordinary folder in " & Parent & " is hardened, errno" & GNAT.OS_Lib.Errno'Image);
+         Assert (Hostkit.Metadata.Private_To_Current_User (Folder), "it is private: " & Folder);
+         Ada.Directories.Create_Directory (Folder & "/inner/later");
+         Assert (Ada.Directories.Exists (Folder & "/inner/later"), "its user still works in " & Folder);
+         Ada.Directories.Delete_Tree (Parent);
+      end;
+   end loop;
+   Assert (Hostkit.Private_Paths.Ensure_Directory (Directory), "a missing folder is made, private");
+
    Descriptor := GNAT.OS_Lib.Create_New_File (File_Path, GNAT.OS_Lib.Binary);
    Assert (Descriptor /= GNAT.OS_Lib.Invalid_FD, "the file fixture is open");
    Assert
