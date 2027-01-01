@@ -1,3 +1,5 @@
+with Ada.Unchecked_Deallocation;
+
 with Hostkit.Errors;
 with Hostkit.Win32;
 with Hostkit.Windows_Errors;
@@ -95,11 +97,6 @@ package body Hostkit.Private_Paths is
           External_Name => "GetSecurityDescriptorDacl";
    function Equal_Sid (Left, Right : System.Address) return C_Int
      with Import, Convention => Stdcall, External_Name => "EqualSid";
-   --  ReOpenFile: a second handle on the entry Original holds, with other
-   --  access; INVALID_HANDLE_VALUE on failure.
-   function Re_Open_File
-     (Original : System.Address; Desired, Share, Flags : C_DWord) return System.Address
-     with Import, Convention => Stdcall, External_Name => "ReOpenFile";
 
    --  Whether Left and Right are one entry: by the 128-bit file ID, or on a
    --  volume that has none (FAT, exFAT) by volume serial and file index.
@@ -169,19 +166,39 @@ package body Hostkit.Private_Paths is
    --  Hand the entry open as Handle to User (a SID) as its owner. Handle
    --  holds no WRITE_OWNER, so a second handle on the same entry asks for
    --  it -- which the private DACL, full access for OWNER RIGHTS, already
-   --  grants the current owner. The errno of the call that failed.
+   --  grants the current owner. Opened by the entry's path and held against
+   --  Handle: ReOpenFile, which needs no path, is refused for a folder. The
+   --  errno of the call that failed.
    function Give_To (Handle : System.Address; User : System.Address) return Boolean is
-      Writer : constant System.Address := Re_Open_File
-        (Handle, Write_Owner, File_Share_All, File_Flag_Backup_Semantics + File_Flag_Open_Reparse_Point);
+      --  The longest path Windows takes, and its end.
+      type Path_Access is access Wide_String;
+      procedure Free is new Ada.Unchecked_Deallocation (Wide_String, Path_Access);
+      Name   : Path_Access := new Wide_String (1 .. 32_768);
+      Length : constant C_DWord := Get_Final_Path_Name (Handle, Name.all'Address, C_DWord (Name'Length), 0);
+      Writer : System.Address := Invalid_Handle_Value;
       Status : C_DWord;
       Ignored : C_Int;
    begin
-      if Writer = Invalid_Handle_Value then
+      if Length = 0 or else Length >= C_DWord (Name'Length) then
+         Free (Name);
          return Refused;
       end if;
-      Status := Set_Security_Info
-        (Writer, Se_File_Object, Owner_Security_Information,
-         User, System.Null_Address, System.Null_Address, System.Null_Address);
+      Writer := Create_File
+        (Name.all'Address, Write_Owner + File_Read_Attributes, File_Share_All, System.Null_Address, Open_Existing,
+         File_Flag_Backup_Semantics + File_Flag_Open_Reparse_Point, System.Null_Address);
+      if Writer = Invalid_Handle_Value then
+         Hostkit.Errors.Set_Errno_From_Last_Error;
+         Free (Name);
+         return False;
+      end if;
+      Free (Name);
+      if Same_File (Handle, Writer) then
+         Status := Set_Security_Info
+           (Writer, Se_File_Object, Owner_Security_Information,
+            User, System.Null_Address, System.Null_Address, System.Null_Address);
+      else
+         Status := C_DWord (Error_File_Not_Found);
+      end if;
       Ignored := Close_Handle (Writer);
       Hostkit.Windows_Errors.Set_Errno_From (Interfaces.Unsigned_32 (Status));
       return Status = 0;

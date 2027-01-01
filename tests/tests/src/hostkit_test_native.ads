@@ -65,6 +65,15 @@ package Hostkit_Test_Native is
    --    but Windows).
    function Drop_Backup_Privileges return Boolean;
 
+   --  Have what this process makes belong to Administrators, as an elevated
+   --  process's does by default. The MSYS2 bash CI runs the suite from makes
+   --  the user the default owner instead, and its children inherit that: a
+   --  file that changes hands to its user would then never be tested.
+   --
+   --  @return True when it is so; False where the host has no such default
+   --    (every one but Windows) or this process is not elevated.
+   function Own_As_Administrators return Boolean;
+
    --  What waiting for a child's exit, without collecting it, came to.
    --  Exited: it has exited and its status is still there for whoever
    --  collects it. Not_A_Child: there is no such child to wait for -- one

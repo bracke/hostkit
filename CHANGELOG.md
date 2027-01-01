@@ -147,6 +147,8 @@ recently enough to matter to somebody pinning it; the history before that is in
 - **A file made private by an elevated Windows process opens again.** `Private_Paths` gives such a
   file to its user, and the change of owner left the access entry inherit-only, so that nobody
   could read, rename or write it. The access list is now given once more after the owner.
+  A folder such a process made can be made private as well: Windows refuses to reopen a folder by its handle, so it is
+  opened by its path, and held to be the same one.
 
 - **A shared hostkit links on Windows and macOS.** The system libraries were named only for the
   program that links a static hostkit, so building the library with

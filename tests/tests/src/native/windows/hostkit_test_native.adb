@@ -165,6 +165,45 @@ package body Hostkit_Test_Native is
       return Ok;
    end Drop_Backup_Privileges;
 
+   function Own_As_Administrators return Boolean is
+      use type Interfaces.C.int;
+      function Get_Current_Process return System.Address
+        with Import, Convention => Stdcall, External_Name => "GetCurrentProcess";
+      function Open_Process_Token
+        (Process : System.Address; Desired : C_DWord; Token : access System.Address) return Interfaces.C.int
+        with Import, Convention => Stdcall, External_Name => "OpenProcessToken";
+      function Create_Well_Known_Sid
+        (Kind : Interfaces.C.int; Domain, Sid : System.Address; Size : access C_DWord) return Interfaces.C.int
+        with Import, Convention => Stdcall, External_Name => "CreateWellKnownSid";
+      function Set_Token_Information
+        (Token : System.Address; Class : Interfaces.C.int; Information : System.Address;
+         Length : C_DWord) return Interfaces.C.int
+        with Import, Convention => Stdcall, External_Name => "SetTokenInformation";
+
+      Token_Adjust_Default       : constant C_DWord := 16#0080#;
+      Token_Query                : constant C_DWord := 16#0008#;
+      Builtin_Administrators_Sid : constant Interfaces.C.int := 26;
+      Token_Owner_Class          : constant Interfaces.C.int := 4;
+      --  SECURITY_MAX_SID_SIZE
+      Room    : aliased Interfaces.C.char_array := [1 .. 68 => Interfaces.C.nul]
+        with Alignment => 8;
+      Size    : aliased C_DWord := 68;
+      --  TOKEN_OWNER: the address of the owner's SID.
+      Owner   : aliased constant System.Address := Room'Address;
+      Token   : aliased System.Address := System.Null_Address;
+      Ok      : Boolean;
+      Ignored : Interfaces.C.int;
+   begin
+      if Open_Process_Token (Get_Current_Process, Token_Adjust_Default + Token_Query, Token'Access) = 0 then
+         return False;
+      end if;
+      Ok := Create_Well_Known_Sid (Builtin_Administrators_Sid, System.Null_Address, Room'Address, Size'Access) /= 0
+        and then Set_Token_Information
+          (Token, Token_Owner_Class, Owner'Address, C_DWord (System.Address'Size / 8)) /= 0;
+      Ignored := Close_Handle (Token);
+      return Ok;
+   end Own_As_Administrators;
+
    --  Windows keeps a process's exit code for anyone holding its handle;
    --  there is no reaping to avoid, and no waitid to wait with.
    function Await_Exit_Uncollected (Process_Id : Integer) return Exit_Wait is
