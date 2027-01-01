@@ -70,10 +70,14 @@ recently enough to matter to somebody pinning it; the history before that is in
   program in for the speech program in tests. Windows CI has run only its purge call; the
   markup and the macOS voice choice have been compiled for checking only.
 
-- **`Hostkit.Image_Clipboard`: pictures on the clipboard, in process, on Windows.** Windows
+- **`Hostkit.Image_Clipboard`: pictures on the clipboard, on every desktop host.** Windows
   has no program that puts a picture on the clipboard without a shell, so `Put` sets
-  CF_DIB and the registered "PNG" format through user32. Linux and macOS copy through
-  programs a caller starts: it refuses there.
+  CF_DIB and the registered "PNG" format through user32. macOS puts the PNG on the general
+  pasteboard as public.png (checked by the compiler only: no Mac has run it yet). Linux hands it
+  to wl-copy under Wayland, else to xclip under X11, as image/png, without blocking and with
+  SIGPIPE ignored while it writes, and gives up after five seconds on a copier that doesn't
+  read. `Use_Program` stands a program in for the copier in tests, which cover a copier that
+  reads it all, fails, is missing, stops reading or never reads, and a session with no display.
 
 - **`Hostkit.Foreign_Allocations`: a say over the memory C allocates.**
   `Install` has the host's allocator ask a program's function before each

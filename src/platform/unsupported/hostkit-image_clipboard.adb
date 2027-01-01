@@ -7,4 +7,10 @@ package body Hostkit.Image_Clipboard is
       return False;
    end Put;
 
+   procedure Use_Program (Program : String; Arguments : String := "") is
+      pragma Unreferenced (Program, Arguments);
+   begin
+      null;
+   end Use_Program;
+
 end Hostkit.Image_Clipboard;

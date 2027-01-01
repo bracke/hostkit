@@ -1,5 +1,7 @@
+with Ada.Calendar;
+with Hostkit.Environment;
 separate (Hostkit_Shell_Cases)
-procedure Test_Speech_And_The_Image_Clipboard_Are_Windows_Only
+procedure Test_Speech_And_The_Image_Clipboard
   (T : in out AUnit.Test_Cases.Test_Case'Class)
 is
    pragma Unreferenced (T);
@@ -72,12 +74,47 @@ begin
          Hostkit.Speech.Use_Program ("no-such-speech-program-anywhere");
          Assert (not Hostkit.Speech.Speak ("x") and then not Hostkit.Speech.Speaking, "no speech program");
          Hostkit.Speech.Use_Program ("");
-         Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, No_Png),
-                 "a host without a bound clipboard claimed to hold a picture");
+         Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, No_Png), "no PNG, no picture on the clipboard");
+         if Hostkit.Host.Current = Hostkit.Host.Linux then
+            --  The copier stood in for, so the clipboard is left alone: dd reads the PNG to its
+            --  end, false and a missing program fail, true stops reading (the write's broken
+            --  pipe must not end the tests), and sleep never reads, which writing gives up on.
+            declare
+               use type Ada.Calendar.Time;
+               Png : constant Ada.Streams.Stream_Element_Array (1 .. 4 * 1024 * 1024) := [others => 7];
+               Started : Ada.Calendar.Time;
+               Wayland : constant String := Hostkit.Environment.Value ("WAYLAND_DISPLAY", "");
+               Display : constant String := Hostkit.Environment.Value ("DISPLAY", "");
+            begin
+               Hostkit.Image_Clipboard.Use_Program ("dd", "of=/dev/null status=none");
+               Assert (Hostkit.Image_Clipboard.Put (2, 1, Pixels, Png), "the PNG read by the copier");
+               Hostkit.Image_Clipboard.Use_Program ("false");
+               Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, Png (1 .. 100)), "a copier that fails");
+               Hostkit.Image_Clipboard.Use_Program ("no-such-copier-anywhere");
+               Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, Png (1 .. 100)), "no copier");
+               Hostkit.Image_Clipboard.Use_Program ("true");
+               Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, Png), "a copier that stops reading");
+               Hostkit.Image_Clipboard.Use_Program ("sleep", "30");
+               Started := Ada.Calendar.Clock;
+               Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, Png)
+                       and then Ada.Calendar.Clock - Started < 10.0, "a copier that never reads, given up on");
+               --  No display at all: no copier is started.
+               Hostkit.Image_Clipboard.Use_Program ("");
+               Hostkit.Environment.Clear ("WAYLAND_DISPLAY");
+               Hostkit.Environment.Clear ("DISPLAY");
+               Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, Png (1 .. 100)), "no display");
+               if Wayland /= "" then
+                  Hostkit.Environment.Set ("WAYLAND_DISPLAY", Wayland);
+               end if;
+               if Display /= "" then
+                  Hostkit.Environment.Set ("DISPLAY", Display);
+               end if;
+            end;
+         end if;
       when Hostkit.Host.Unsupported =>
          Assert (not Hostkit.Speech.Speak ("text"), "a host without a speech service claimed to speak");
          Hostkit.Speech.Stop;
          Assert (not Hostkit.Image_Clipboard.Put (2, 1, Pixels, No_Png),
                  "a host without a bound clipboard claimed to hold a picture");
    end case;
-end Test_Speech_And_The_Image_Clipboard_Are_Windows_Only;
+end Test_Speech_And_The_Image_Clipboard;

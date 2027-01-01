@@ -157,7 +157,7 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
-   procedure Test_Speech_And_The_Image_Clipboard_Are_Windows_Only
+   procedure Test_Speech_And_The_Image_Clipboard
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
@@ -727,8 +727,8 @@ package body Hostkit_Shell_Cases is
         (T, Test_A_File_Held_Open_For_Reading_Can_Be_Replaced'Access,
          "descriptors : a file held open for reading can be replaced by an atomic write");
       Register_Routine
-        (T, Test_Speech_And_The_Image_Clipboard_Are_Windows_Only'Access,
-         "speech on every host, its program stood in for; the image clipboard on Windows only");
+        (T, Test_Speech_And_The_Image_Clipboard'Access,
+         "speech and the image clipboard on every host, their programs stood in for");
       Register_Routine
         (T, Test_Formatted_Text_Goes_On_The_Clipboard'Access,
          "rich clipboard : CF_HTML offsets on every host; HTML on Windows' clipboard, Linux refuses");
