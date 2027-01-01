@@ -70,6 +70,14 @@ recently enough to matter to somebody pinning it; the history before that is in
   program in for the speech program in tests. Windows CI has run only its purge call; the
   markup and the macOS voice choice have been compiled for checking only.
 
+- **`Hostkit.Rich_Clipboard`: HTML and plain text on Linux's clipboard.** `Put` takes the X
+  CLIPBOARD selection on a libxcb connection of its own, loaded when first needed, and a
+  detached thread (not an Ada task, which would hold the program's end) serves text/html,
+  UTF8_STRING and text/plain until another program takes it. libxcb rather than Xlib, whose
+  default error handler ends the program on an X error. A Wayland desktop bridges it through
+  XWayland. `Use_Selection` puts a private selection in CLIPBOARD's place for tests, which read
+  it back on an X connection of their own; with no X display `Put` refuses as before.
+
 - **`Hostkit.Image_Clipboard`: pictures on the clipboard, on every desktop host.** Windows
   has no program that puts a picture on the clipboard without a shell, so `Put` sets
   CF_DIB and the registered "PNG" format through user32. macOS puts the PNG on the general

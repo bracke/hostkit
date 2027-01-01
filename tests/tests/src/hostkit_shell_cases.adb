@@ -165,6 +165,10 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   procedure Test_Formatted_Text_Is_Served_On_X11
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    procedure Test_Sound_Is_Windows_Only (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    --  Sound out: a host that can play takes silence, tells how much was heard -- never more than
@@ -731,7 +735,10 @@ package body Hostkit_Shell_Cases is
          "speech and the image clipboard on every host, their programs stood in for");
       Register_Routine
         (T, Test_Formatted_Text_Goes_On_The_Clipboard'Access,
-         "rich clipboard : CF_HTML offsets on every host; HTML on Windows' clipboard, Linux refuses");
+         "rich clipboard : CF_HTML offsets on every host; HTML on Windows' clipboard");
+      Register_Routine
+        (T, Test_Formatted_Text_Is_Served_On_X11'Access,
+         "rich clipboard : Linux serves HTML and plain text from an X selection of its own");
       Register_Routine
         (T, Test_Sound_Is_Windows_Only'Access, "sound : Windows plays WAV files in process, other hosts refuse");
       Register_Routine

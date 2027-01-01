@@ -49,4 +49,10 @@ package body Hostkit.Rich_Clipboard is
       return Result.State = Hostkit.Spawn.Wait_Exited and then Result.Exit_Code = 0;
    end Put;
 
+   procedure Use_Selection (Name : String) is
+      pragma Unreferenced (Name);
+   begin
+      null;
+   end Use_Selection;
+
 end Hostkit.Rich_Clipboard;

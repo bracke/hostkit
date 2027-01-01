@@ -28,8 +28,6 @@ begin
       when Hostkit.Host.Windows =>
          Assert (Hostkit.Rich_Clipboard.Put (Fragment, "Bold " & Character'Val (16#C3#) & Character'Val (16#A9#)),
                  "Windows refused HTML on its clipboard");
-      when Hostkit.Host.Linux =>
-         Assert (not Hostkit.Rich_Clipboard.Put (Fragment, "Bold"), "Linux took HTML alone");
       when others =>
          null;
    end case;

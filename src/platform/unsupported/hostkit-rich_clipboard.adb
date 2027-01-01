@@ -9,4 +9,10 @@ package body Hostkit.Rich_Clipboard is
       return False;
    end Put;
 
+   procedure Use_Selection (Name : String) is
+      pragma Unreferenced (Name);
+   begin
+      null;
+   end Use_Selection;
+
 end Hostkit.Rich_Clipboard;
