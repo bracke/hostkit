@@ -421,6 +421,14 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  How much memory the machine has, and has free, is read on every host.
+   procedure Test_The_Machines_Memory_Is_Read
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
+   procedure Test_The_Machines_Memory_Is_Read
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    --  The appearance the user prefers is read on every host, a dark GTK
    --  theme on Linux included.
    procedure Test_The_Appearance_Is_Read
@@ -825,6 +833,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_The_Footprint_Counts_Memory_C_Takes'Access,
          "the host's footprint counts memory C takes and writes");
+      Register_Routine
+        (T, Test_The_Machines_Memory_Is_Read'Access,
+         "the machine's memory is read, and what of it is available");
       Register_Routine
         (T, Test_The_Appearance_Is_Read'Access,
          "the appearance the user prefers is read, and a dark GTK theme is dark");
