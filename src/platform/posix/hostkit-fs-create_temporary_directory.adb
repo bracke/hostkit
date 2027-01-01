@@ -1,5 +1,8 @@
+with Hostkit.Private_Paths;
 separate (Hostkit.Fs)
 function Create_Temporary_Directory (Prefix : String) return String is
+   use type Hostkit.Private_Paths.Create_Outcome;
+
    Base : constant String := Temp_Directory;
 
    function Image (Value : Natural) return String is
@@ -37,11 +40,11 @@ begin
              (Containing_Directory => Base,
               Name => Safe_Prefix & "-" & Time_Image & "-" & Image (Attempt));
       begin
-         Ada.Directories.Create_Directory (Candidate);
-         return Candidate;
-      exception
-         when Ada.Directories.Name_Error | Ada.Directories.Use_Error =>
-            null;
+         --  The temporary folder is everybody's: what is put in this one is
+         --  its owner's alone from the start.
+         if Hostkit.Private_Paths.Create_Directory (Candidate) = Hostkit.Private_Paths.Created then
+            return Candidate;
+         end if;
       end;
    end loop;
    return "";

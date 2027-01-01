@@ -25,6 +25,17 @@ begin
      (Hostkit.Metadata.Private_To_Current_User (Private_Folder),
       "and it is this user's alone");
 
+   --  So is a temporary one, in a folder that is everybody's.
+   if Hostkit.Host.Current /= Hostkit.Host.Windows then
+      declare
+         Temporary : constant String := Hostkit.Fs.Create_Temporary_Directory ("hostkit-mine");
+      begin
+         Assert (Temporary /= "", "a temporary folder is made");
+         Assert (Hostkit.Metadata.Private_To_Current_User (Temporary), "and nobody else may look into it");
+         Ada.Directories.Delete_Directory (Temporary);
+      end;
+   end if;
+
    if Hostkit.Host.Current /= Hostkit.Host.Windows then
       Write_File (Mine, "mine");
       Write_File (Shared, "shared");
