@@ -186,6 +186,12 @@ package body Hostkit.Regular_Files is
       return GNAT.OS_Lib.File_Descriptor (Descriptor);
    end Create_Encrypted;
 
+   --  Why the calling thread's last Win32 call failed, before Win32 folded it
+   --  into one of its own codes.
+   function Last_Nt_Status return Interfaces.C.unsigned_long
+     with Import, Convention => Stdcall, External_Name => "RtlGetLastNtStatus";
+   Status_Delete_Pending : constant C_DWord := 16#C000_0056#;
+
    --  _O_WRONLY, _O_CREAT, _O_EXCL and _O_NOINHERIT, binary; the
    --  permission is _S_IREAD, with _S_IWRITE when Mode lets the owner write.
    function Create_New
@@ -202,6 +208,7 @@ package body Hostkit.Regular_Files is
       Owner_Write : constant Natural := 8#200#;
       E_No_Ent    : constant := 2;
       E_Acces     : constant := 13;
+      E_Exist     : constant := 17;
    begin
       if Path = "" or else (for some C of Path => C = ASCII.NUL) then
          return GNAT.OS_Lib.Invalid_FD;
@@ -222,7 +229,11 @@ package body Hostkit.Regular_Files is
          --  folds a sharing violation and a write-protected medium into
          --  EACCES and a name too long into ENOENT. Those two came from
          --  CreateFileW, whose own reason is still the last error.
-         if GNAT.OS_Lib.Errno in E_Acces | E_No_Ent then
+         --  A name whose file is being removed is refused as access denied; it
+         --  is a taken name, free again a moment later.
+         if GNAT.OS_Lib.Errno = E_Acces and then Last_Nt_Status = Status_Delete_Pending then
+            GNAT.OS_Lib.Set_Errno (E_Exist);
+         elsif GNAT.OS_Lib.Errno in E_Acces | E_No_Ent then
             Hostkit.Errors.Set_Errno_From_Last_Error;
          end if;
          return GNAT.OS_Lib.Invalid_FD;

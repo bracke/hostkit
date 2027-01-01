@@ -150,6 +150,8 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Fixed
 
+- On Windows, `Regular_Files.Create_New` refuses a name whose file is still being removed as
+  a taken one (EEXIST), not as an access denied, so a caller goes on to the next name.
 - On Windows a private entry, and what a private folder holds, reads as its owner's
   (`File_Permission_Bits`): its one access entry is for OWNER RIGHTS, which was taken for nobody,
   so the mode read 0, and given to another file locked that file's owner out.
