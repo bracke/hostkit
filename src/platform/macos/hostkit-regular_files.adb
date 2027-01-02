@@ -27,20 +27,24 @@ package body Hostkit.Regular_Files is
    function C_Truncate (Descriptor : C_Int; Length : File_Offset) return C_Int
      with Import, Convention => C, External_Name => "ftruncate";
 
-   function Open_Read
+   --  A regular file opened for reading or, Writing, for writing over what it
+   --  holds: the descriptor is asked what it is, and anything else refused.
+   function Open_Regular
      (Path         : String;
       Follow_Links : Boolean;
-      Supported    : out Boolean) return GNAT.OS_Lib.File_Descriptor
+      Writing      : Boolean) return GNAT.OS_Lib.File_Descriptor
    is
       Name   : Interfaces.C.Strings.chars_ptr := Interfaces.C.Strings.Null_Ptr;
       Flags  : C_Int := O_Nonblock + O_Cloexec;
       Result : C_Int := -1;
       Info   : aliased Stat_Record;
    begin
-      Supported := True;
       Name := Interfaces.C.Strings.New_String (Path);
       if not Follow_Links then
          Flags := Flags + O_Nofollow;
+      end if;
+      if Writing then
+         Flags := Flags + O_Wronly;
       end if;
       Result := C_Open (Name, Flags);
       Interfaces.C.Strings.Free (Name);
@@ -63,7 +67,19 @@ package body Hostkit.Regular_Files is
             Interfaces.C.Strings.Free (Name);
          end if;
          return GNAT.OS_Lib.Invalid_FD;
+   end Open_Regular;
+
+   function Open_Read
+     (Path         : String;
+      Follow_Links : Boolean;
+      Supported    : out Boolean) return GNAT.OS_Lib.File_Descriptor is
+   begin
+      Supported := True;
+      return Open_Regular (Path, Follow_Links, Writing => False);
    end Open_Read;
+
+   function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor is
+     (Open_Regular (Path, Follow_Links => False, Writing => True));
 
    --  O_EXCL refuses whatever is at Path and follows no link there.
    function Create_New

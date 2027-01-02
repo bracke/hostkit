@@ -24,6 +24,12 @@ package body Hostkit.Regular_Files is
          return GNAT.OS_Lib.Invalid_FD;
    end Create_New;
 
+   function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor is
+      pragma Unreferenced (Path);
+   begin
+      return GNAT.OS_Lib.Invalid_FD;
+   end Open_In_Place;
+
    function Skip_Zeros
      (Descriptor : GNAT.OS_Lib.File_Descriptor;
       Count      : Integer) return Boolean

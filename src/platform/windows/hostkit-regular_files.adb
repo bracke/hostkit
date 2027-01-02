@@ -72,10 +72,12 @@ package body Hostkit.Regular_Files is
    --  path holding an emoji or other non-BMP character unopenable.
    function Wide (Value : String) return Wide_String renames Hostkit.Windows_Paths.Native;
 
-   function Open_Read
+   --  A regular file opened for reading or, Writing, for writing over what it
+   --  holds: the descriptor is asked what it is, and anything else refused.
+   function Open_Regular
      (Path         : String;
       Follow_Links : Boolean;
-      Supported    : out Boolean) return GNAT.OS_Lib.File_Descriptor
+      Writing      : Boolean) return GNAT.OS_Lib.File_Descriptor
    is
       Flags      : C_DWord := Flag_Sequential;
       Handle     : System.Address := Invalid_Handle_Value;
@@ -83,7 +85,6 @@ package body Hostkit.Regular_Files is
       Descriptor : C_Int;
       Ignored    : C_Int;
    begin
-      Supported := True;
       if not Follow_Links then
          Flags := Flags + Flag_Open_Reparse_Point;
       end if;
@@ -91,7 +92,7 @@ package body Hostkit.Regular_Files is
          Wide_Path : aliased Wide_String := Wide (Path);
       begin
          Handle := Create_File
-           (Wide_Path'Address, Generic_Read, Share_All, System.Null_Address,
+           (Wide_Path'Address, (if Writing then Generic_Write else Generic_Read), Share_All, System.Null_Address,
             Open_Existing, Flags, System.Null_Address);
          if Handle = Invalid_Handle_Value then
             Hostkit.Errors.Set_Errno_From_Last_Error;
@@ -132,7 +133,8 @@ package body Hostkit.Regular_Files is
             end if;
          end;
          Descriptor := Open_Os_Handle
-           (C_Intptr (System.Storage_Elements.To_Integer (Handle)), Open_Binary);
+           (C_Intptr (System.Storage_Elements.To_Integer (Handle)),
+            (if Writing then Open_Binary + Open_Write_Only else Open_Binary));
          if Descriptor < 0 then
             Ignored := Close_Handle (Handle);
             Handle := Invalid_Handle_Value;
@@ -147,7 +149,19 @@ package body Hostkit.Regular_Files is
             Ignored := Close_Handle (Handle);
          end if;
          return GNAT.OS_Lib.Invalid_FD;
+   end Open_Regular;
+
+   function Open_Read
+     (Path         : String;
+      Follow_Links : Boolean;
+      Supported    : out Boolean) return GNAT.OS_Lib.File_Descriptor is
+   begin
+      Supported := True;
+      return Open_Regular (Path, Follow_Links, Writing => False);
    end Open_Read;
+
+   function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor is
+     (Open_Regular (Path, Follow_Links => False, Writing => True));
 
    --  An encrypted file is created by CreateFileW with
    --  FILE_ATTRIBUTE_ENCRYPTED (which _wopen cannot ask for), and checked to

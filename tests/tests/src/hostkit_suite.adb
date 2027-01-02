@@ -366,6 +366,12 @@ package body Hostkit_Suite is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  A file there is opened for writing over what it holds; a folder, and
+   --  one not there, are refused.
+   procedure Test_A_File_Is_Written_Over_In_Place
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    --  Making directories, creating, streaming, listing and deleting files
    --  in a folder past Windows' 260-character limit, reached by renaming
    --  short names to long ones; on POSIX it simply works.
@@ -961,6 +967,9 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_Modification_Time_Is_Read_In_UTC'Access,
          "fs : a modification time is read in UTC whatever the local zone");
+      Register_Routine
+        (T, Test_A_File_Is_Written_Over_In_Place'Access,
+         "fs : a file is written over in place, and only a file that is there");
       Register_Routine
         (T, Test_File_Operations_Past_The_Path_Limit'Access,
          "fs : directories, files, streams and listings work past the Windows path limit");

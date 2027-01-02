@@ -24,6 +24,14 @@ package Hostkit.Regular_Files is
       Follow_Links : Boolean;
       Supported    : out Boolean) return GNAT.OS_Lib.File_Descriptor;
 
+   --  Open an existing regular file for writing over what it holds: nothing is
+   --  cut off, and a write goes to the bytes already there, from the first on.
+   --  A symbolic link is refused, not followed.
+   --   Path File to open.
+   --   Open descriptor, or Invalid_FD on refusal or failure, and always
+   --  on a host that cannot open without following.
+   function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor;
+
    --  Create a file at Path and open it for writing, refusing anything
    --  already there -- as GNAT.OS_Lib.Create_New_File does (O_CREAT, O_EXCL,
    --  O_WRONLY, binary), but past GNAT's path limit, which on Windows refuses

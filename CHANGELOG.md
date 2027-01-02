@@ -17,6 +17,9 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Regular_Files.Open_In_Place`: an existing regular file opened for writing over what it
+  holds**, refusing a link, a folder and a path that names nothing.
+
 - **`Hostkit.Desktop_Background` and `Hostkit.Sharing`: a picture as the desktop's background, and
   files handed to the e-mail program or sent by Bluetooth.** SystemParametersInfoW and MAPISendMailW
   on Windows; elsewhere the desktop's own programs, whose command lines are in
