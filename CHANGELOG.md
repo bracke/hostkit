@@ -17,6 +17,10 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Desktop_Background` and `Hostkit.Sharing`: a picture as the desktop's background, and
+  files handed to the e-mail program or sent by Bluetooth.** SystemParametersInfoW and MAPISendMailW
+  on Windows; elsewhere the desktop's own programs, whose command lines are in
+  `Hostkit.Desktop_Commands`. Windows' Bluetooth wizard takes no files, so it is not offered there.
 - `Fs.Templates_Directory` says where the files a new file may start as are: what the desktop
   calls that folder on Linux (`user-dirs.dirs`, read by `User_Folders`), the profile's on Windows,
   `~/Templates` on macOS.

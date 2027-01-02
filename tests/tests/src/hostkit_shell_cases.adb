@@ -179,6 +179,10 @@ package body Hostkit_Shell_Cases is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   procedure Test_Desktop_Commands
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    -----------------------------------------------------------------------
    --  Spawning
    -----------------------------------------------------------------------
@@ -755,6 +759,9 @@ package body Hostkit_Shell_Cases is
       Register_Routine
         (T, Test_Printing_Is_Windows_Only'Access,
          "printing : Windows prints pictures through GDI, other hosts refuse");
+      Register_Routine
+        (T, Test_Desktop_Commands'Access,
+         "desktop : the background and sending files go through each desktop's own program");
       Register_Routine
         (T, Test_A_Childs_Output_Arrives_Down_A_Pipe'Access,
          "spawn : a child's output arrives down a pipe the parent made");
