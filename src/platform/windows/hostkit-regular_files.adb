@@ -163,6 +163,20 @@ package body Hostkit.Regular_Files is
    function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor is
      (Open_Regular (Path, Follow_Links => False, Writing => True));
 
+   procedure Forget_Cached (Path : String) is
+      Flag_No_Buffering : constant C_DWord := 16#2000_0000#;
+      Wide_Path : aliased Wide_String := Wide (Path);
+      Handle    : constant System.Address :=
+        Create_File
+          (Wide_Path'Address, Generic_Read, Share_All, System.Null_Address, Open_Existing,
+           Flag_No_Buffering + Flag_Open_Reparse_Point, System.Null_Address);
+      Ignored   : C_Int;
+   begin
+      if Handle /= Invalid_Handle_Value then
+         Ignored := Close_Handle (Handle);
+      end if;
+   end Forget_Cached;
+
    --  An encrypted file is created by CreateFileW with
    --  FILE_ATTRIBUTE_ENCRYPTED (which _wopen cannot ask for), and checked to
    --  be encrypted before a byte is written to it: a volume without EFS may
