@@ -17,6 +17,12 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Secrets`: secrets kept in the system's keyring** -- the Secret Service on Linux (GNOME
+  Keyring, KWallet) over sd-bus, the login Keychain on macOS, the Credential Manager on Windows -- by
+  service and account: `Save`, `Find`, `Forget`, `Available`. A locked keyring is unlocked through its
+  own prompt, waited for at most two minutes. The Linux test runs a private session bus and GNOME
+  Keyring of its own, so the user's keyring is never touched.
+
 - **`Hostkit.Regular_Files.Forget_Cached`: the host lets go of what it keeps of a file in memory**, so
   that the next read comes from the device: for a check of what was really written.
 

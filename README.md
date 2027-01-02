@@ -60,6 +60,7 @@ interface. The question to ask of a new subprogram is:
 | `Hostkit.Terminal_Control` | Terminal modes, window size, the foreground process group, and whether an interrupt reaches a program that is busy |
 | `Hostkit.Console` | Standard streams for a Windows GUI-subsystem program: the parent's console when it has one, NUL when not; nothing on Linux and macOS |
 | `Hostkit.Locks` | Advisory file locks |
+| `Hostkit.Secrets` | A password or other secret kept in the system's keyring by service and account: the Secret Service on Linux (GNOME Keyring, KWallet), the Keychain on macOS, the Credential Manager on Windows |
 | `Hostkit.Lease_Files` | No-follow, identity-bound lease files combining process-held locks with durable positioned I/O |
 | `Hostkit.Regular_Files` | Opening a file only when the opened descriptor is a regular file (optionally refusing a final link), creating one exclusively past GNAT's Windows path limit, and writing holes into a sparse copy |
 | `Hostkit.Desktop_Entries` | Reading freedesktop Desktop Entry files and scanning the applications folders the way the desktop does -- the one format kept here, so every program that starts what the desktop lists agrees on it |

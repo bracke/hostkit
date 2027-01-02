@@ -650,6 +650,7 @@ package body Hostkit_Suite is
    is separate;
 
    procedure Test_Templates_Directory (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
+   procedure Test_Secrets_Are_Kept (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
    procedure Test_Executability_Across_Modes (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
 
@@ -1069,6 +1070,8 @@ package body Hostkit_Suite is
          "fs : a cache does not live in the application data directory");
       Register_Routine
         (T, Test_Templates_Directory'Access, "fs : where the user's templates are");
+      Register_Routine
+        (T, Test_Secrets_Are_Kept'Access, "secrets : kept, found, replaced and forgotten");
       Register_Routine
         (T, Test_Accessible_By_Others'Access, "fs : a group- or world-readable file is flagged");
       Register_Routine

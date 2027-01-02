@@ -61,11 +61,12 @@ project Hostkit is
       when "macos" =>
          --  Foundation and the Objective-C runtime for the trash (NSFileManager,
          --  through objc_msgSend), CoreFoundation for the host locale
-         --  (CFLocaleCopyCurrent). Inherited for the same reason as shell32 above.
+         --  (CFLocaleCopyCurrent), Security for the keychain (SecKeychainFindGenericPassword).
+         --  Inherited for the same reason as shell32 above.
          --  One word each, so that no tool on the way can part a framework from its option.
          System_Libraries := ("-Wl,-framework,Foundation", "-Wl,-framework,CoreFoundation", "-lobjc",
                               "-Wl,-framework,CoreAudio", "-Wl,-framework,AudioToolbox",
-                              "-Wl,-framework,MediaPlayer", "-Wl,-framework,AppKit");
+                              "-Wl,-framework,MediaPlayer", "-Wl,-framework,AppKit", "-Wl,-framework,Security");
       when "linux" =>
          --  Static users link sd-bus only if they use the media service.
          case Library_Type is
