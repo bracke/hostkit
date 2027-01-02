@@ -1394,6 +1394,61 @@ package body Hostkit.Fs is
       return (if Base = "" then "" else Base & "\Microsoft\Windows\Templates");
    end Templates_Directory;
 
+   --  FOLDERID_Downloads, {374DE290-123F-4565-9164-39C4925E467B}, where the
+   --  user may have moved it; else the profile's Downloads.
+   function Downloads_Directory return String is
+      type Guid is record
+         Data_1 : Interfaces.C.unsigned_long;
+         Data_2 : Interfaces.C.unsigned_short;
+         Data_3 : Interfaces.C.unsigned_short;
+         Data_4 : Interfaces.C.char_array (1 .. 8);
+      end record with Convention => C;
+
+      Folder_Id_Downloads : aliased constant Guid :=
+        (Data_1 => 16#374D_E290#,
+         Data_2 => 16#123F#,
+         Data_3 => 16#4565#,
+         Data_4 =>
+           [Interfaces.C.char'Val (16#91#), Interfaces.C.char'Val (16#64#), Interfaces.C.char'Val (16#39#),
+            Interfaces.C.char'Val (16#C4#), Interfaces.C.char'Val (16#92#), Interfaces.C.char'Val (16#5E#),
+            Interfaces.C.char'Val (16#46#), Interfaces.C.char'Val (16#7B#)]);
+
+      function Get_Known_Folder_Path
+        (Id     : access constant Guid;
+         Flags  : C_DWord;
+         Token  : System.Address;
+         Result : access System.Address) return Interfaces.C.long
+        with Import, Convention => Stdcall, External_Name => "SHGetKnownFolderPath";
+
+      procedure Free (Block : System.Address)
+        with Import, Convention => Stdcall, External_Name => "CoTaskMemFree";
+
+      function Wide_Length (Text : System.Address) return Interfaces.C.int
+        with Import, Convention => Stdcall, External_Name => "lstrlenW";
+
+      use type Interfaces.C.long;
+      use type System.Address;
+      Home   : constant String := Home_Directory;
+      Text   : aliased System.Address := System.Null_Address;
+      Status : constant Interfaces.C.long :=
+        Get_Known_Folder_Path (Folder_Id_Downloads'Access, 0, System.Null_Address, Text'Access);
+   begin
+      if Status /= 0 or else Text = System.Null_Address then
+         if Text /= System.Null_Address then
+            Free (Text);
+         end if;
+         return (if Home = "" then "" else Home & "\Downloads");
+      end if;
+      declare
+         Length : constant Natural := Natural (Wide_Length (Text));
+         Units  : constant Wide_String (1 .. Length) with Import, Address => Text;
+         Folder : constant String := Hostkit.Windows_Paths.To_UTF_8 (Units);
+      begin
+         Free (Text);
+         return (if Folder /= "" then Folder elsif Home = "" then "" else Home & "\Downloads");
+      end;
+   end Downloads_Directory;
+
    --  LOCALAPPDATA, as for a cache: a machine's errors stay on that machine.
    function Log_Directory return String is
    begin

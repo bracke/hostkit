@@ -1172,7 +1172,8 @@ package body Hostkit.Fs is
       return (if Home = "" then "" else Home & "/.config");
    end Config_Directory;
 
-   function Templates_Directory return String is
+   --  The folder user-dirs.dirs assigns to Name, else Home/Default.
+   function User_Folder (Name, Default : String) return String is
       Home   : constant String := Home_Directory;
       Config : constant String := Config_Directory;
       Text   : Ada.Strings.Unbounded.Unbounded_String;
@@ -1182,21 +1183,25 @@ package body Hostkit.Fs is
          return "";
       end if;
       if Config = "" or else not GNAT.OS_Lib.Is_Regular_File (Config & "/user-dirs.dirs") then
-         return Home & "/Templates";
+         return Home & "/" & Default;
       end if;
       Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Config & "/user-dirs.dirs");
       while not Ada.Text_IO.End_Of_File (File) loop
          Ada.Strings.Unbounded.Append (Text, Ada.Text_IO.Get_Line (File) & ASCII.LF);
       end loop;
       Ada.Text_IO.Close (File);
-      return Hostkit.User_Folders.Folder_In (Ada.Strings.Unbounded.To_String (Text), "XDG_TEMPLATES_DIR", Home);
+      return Hostkit.User_Folders.Folder_In (Ada.Strings.Unbounded.To_String (Text), Name, Home);
    exception
       when others =>
          if Ada.Text_IO.Is_Open (File) then
             Ada.Text_IO.Close (File);
          end if;
-         return Home & "/Templates";
-   end Templates_Directory;
+         return Home & "/" & Default;
+   end User_Folder;
+
+   function Templates_Directory return String is (User_Folder ("XDG_TEMPLATES_DIR", "Templates"));
+
+   function Downloads_Directory return String is (User_Folder ("XDG_DOWNLOAD_DIR", "Downloads"));
 
    --  $XDG_STATE_HOME: "state data that should persist between restarts ...
    --  actions history (logs, ...)" in the base directory specification.

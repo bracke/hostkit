@@ -925,6 +925,15 @@ package Hostkit.Fs is
    --  @return The directory, or "" where the host says there is none.
    function Templates_Directory return String;
 
+   --  Where files the user fetched from the network go by default: on Linux
+   --  what the desktop calls it, in the user's language (XDG_DOWNLOAD_DIR in
+   --  user-dirs.dirs, else ~/Downloads); on Windows the known folder
+   --  FOLDERID_Downloads, wherever the user moved it (else the profile's
+   --  Downloads); on macOS ~/Downloads. Not checked for existence.
+   --
+   --  @return The directory, or "" where the host says there is none.
+   function Downloads_Directory return String;
+
    --  Where this host keeps per-user logs -- what a program wrote down about
    --  what went wrong, for the user (or whoever helps them) to read later.
    --  A windowed program started from a menu has nowhere else to say it: on

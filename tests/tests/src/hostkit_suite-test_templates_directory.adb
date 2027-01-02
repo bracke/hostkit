@@ -36,4 +36,17 @@ begin
    if Hostkit.Host.Current in Hostkit.Host.Windows | Hostkit.Host.MacOS then
       Assert (Folder /= "", "this host names a templates folder");
    end if;
+
+   --  The downloads folder the same way, under its own name.
+   Assert (Hostkit.User_Folders.Folder_In ("XDG_DOWNLOAD_DIR=""$HOME/Downloads""" & ASCII.LF, "XDG_DOWNLOAD_DIR",
+                                           "/home/someone") = "/home/someone/Downloads",
+           "the downloads folder is found by its own name");
+   declare
+      Downloads : constant String := Hostkit.Fs.Downloads_Directory;
+   begin
+      Assert ((Downloads = "")
+              = (Hostkit.Host.Current = Hostkit.Host.Unsupported or else Hostkit.Fs.Home_Directory = ""),
+              "a host with a home names a downloads folder, got '" & Downloads & "'");
+      Assert (Downloads = "" or else Downloads /= Folder, "downloads and templates are different folders");
+   end;
 end Test_Templates_Directory;
