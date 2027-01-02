@@ -6,6 +6,7 @@ with Hostkit.Linux_Abi;
 
 package body Hostkit.Regular_Files is
    use Hostkit.Linux_Abi;
+   use type GNAT.OS_Lib.File_Descriptor;
    use type Interfaces.C.int;
    use type Interfaces.C.long;
    use type Interfaces.C.unsigned;
@@ -105,6 +106,19 @@ package body Hostkit.Regular_Files is
 
    function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor is
      (Open_Regular (Path, Follow_Links => False, Writing => True));
+
+   procedure Forget_Cached (Path : String) is
+      function C_Fadvise (Descriptor : C_Int; Offset, Length : File_Offset; Advice : C_Int) return C_Int
+        with Import, Convention => C, External_Name => "posix_fadvise";
+      Dont_Need  : constant C_Int := 4;
+      Descriptor : constant GNAT.OS_Lib.File_Descriptor := Open_Regular (Path, Follow_Links => False, Writing => False);
+      Ignored    : C_Int;
+   begin
+      if Descriptor /= GNAT.OS_Lib.Invalid_FD then
+         Ignored := C_Fadvise (C_Int (Descriptor), 0, 0, Dont_Need);
+         GNAT.OS_Lib.Close (Descriptor);
+      end if;
+   end Forget_Cached;
 
    --  O_EXCL refuses whatever is at Path and follows no link there.
    function Create_New

@@ -1,15 +1,19 @@
 with Interfaces.C;
 with Interfaces.C.Strings;
+with System;
+with System.Storage_Elements;
 
 with Hostkit.Darwin_Abi;
 with Hostkit.Darwin_Symbols;
 
 package body Hostkit.Regular_Files is
    use Hostkit.Darwin_Abi;
+   use type GNAT.OS_Lib.File_Descriptor;
    use type Interfaces.C.int;
    use type Interfaces.C.long_long;
    use type Interfaces.C.Strings.chars_ptr;
    use type Interfaces.C.unsigned_short;
+   use type System.Address;
 
    subtype File_Offset is Interfaces.C.long_long;
 
@@ -80,6 +84,40 @@ package body Hostkit.Regular_Files is
 
    function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor is
      (Open_Regular (Path, Follow_Links => False, Writing => True));
+
+   procedure Forget_Cached (Path : String) is
+      function C_Mmap
+        (Address : System.Address; Length : Interfaces.C.size_t; Protection, Flags, Descriptor : C_Int;
+         Offset  : File_Offset) return System.Address
+        with Import, Convention => C, External_Name => "mmap";
+      function C_Msync (Address : System.Address; Length : Interfaces.C.size_t; Flags : C_Int) return C_Int
+        with Import, Convention => C, External_Name => "msync";
+      function C_Munmap (Address : System.Address; Length : Interfaces.C.size_t) return C_Int
+        with Import, Convention => C, External_Name => "munmap";
+      Prot_Read     : constant C_Int := 1;
+      Map_Shared    : constant C_Int := 1;
+      Ms_Invalidate : constant C_Int := 2;
+      Map_Failed    : constant System.Address :=
+        System.Storage_Elements.To_Address (System.Storage_Elements.Integer_Address'Last);
+      Descriptor : constant GNAT.OS_Lib.File_Descriptor := Open_Regular (Path, Follow_Links => False, Writing => False);
+      Size       : File_Offset;
+      Mapped     : System.Address;
+      Ignored    : C_Int;
+   begin
+      if Descriptor = GNAT.OS_Lib.Invalid_FD then
+         return;
+      end if;
+      Size := C_Lseek (C_Int (Descriptor), 0, 2);
+      if Size > 0 then
+         Mapped := C_Mmap
+           (System.Null_Address, Interfaces.C.size_t (Size), Prot_Read, Map_Shared, C_Int (Descriptor), 0);
+         if Mapped /= Map_Failed then
+            Ignored := C_Msync (Mapped, Interfaces.C.size_t (Size), Ms_Invalidate);
+            Ignored := C_Munmap (Mapped, Interfaces.C.size_t (Size));
+         end if;
+      end if;
+      GNAT.OS_Lib.Close (Descriptor);
+   end Forget_Cached;
 
    --  O_EXCL refuses whatever is at Path and follows no link there.
    function Create_New

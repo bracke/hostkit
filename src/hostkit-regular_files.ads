@@ -32,6 +32,18 @@ package Hostkit.Regular_Files is
    --  on a host that cannot open without following.
    function Open_In_Place (Path : String) return GNAT.OS_Lib.File_Descriptor;
 
+   --  Have the host let go of what it keeps of a regular file in memory, so
+   --  that the next read comes from the device: for a check of what was
+   --  really written. The caller has the file's bytes on the device first
+   --  (Hostkit.Durability); what is still to be written may be kept. A link
+   --  is not followed. It is a request: a host, a file system or another
+   --  program that has the file open may keep it all the same, and nothing
+   --  says so. Linux is told with posix_fadvise, macOS with msync's
+   --  MS_INVALIDATE; Windows drops a file's pages as it is opened without
+   --  buffering.
+   --  @param Path The file.
+   procedure Forget_Cached (Path : String);
+
    --  Create a file at Path and open it for writing, refusing anything
    --  already there -- as GNAT.OS_Lib.Create_New_File does (O_CREAT, O_EXCL,
    --  O_WRONLY, binary), but past GNAT's path limit, which on Windows refuses

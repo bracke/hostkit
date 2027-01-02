@@ -372,6 +372,12 @@ package body Hostkit_Suite is
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is separate;
 
+   --  A file forgotten holds what was written; one not there, and a folder,
+   --  are left alone.
+   procedure Test_A_Forgotten_File_Is_Read_Again
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is separate;
+
    --  Making directories, creating, streaming, listing and deleting files
    --  in a folder past Windows' 260-character limit, reached by renaming
    --  short names to long ones; on POSIX it simply works.
@@ -970,6 +976,9 @@ package body Hostkit_Suite is
       Register_Routine
         (T, Test_A_File_Is_Written_Over_In_Place'Access,
          "fs : a file is written over in place, and only a file that is there");
+      Register_Routine
+        (T, Test_A_Forgotten_File_Is_Read_Again'Access,
+         "fs : a file the host let go of holds what was written");
       Register_Routine
         (T, Test_File_Operations_Past_The_Path_Limit'Access,
          "fs : directories, files, streams and listings work past the Windows path limit");

@@ -17,6 +17,9 @@ recently enough to matter to somebody pinning it; the history before that is in
 
 ### Added
 
+- **`Hostkit.Regular_Files.Forget_Cached`: the host lets go of what it keeps of a file in memory**, so
+  that the next read comes from the device: for a check of what was really written.
+
 - **`Hostkit.Regular_Files.Open_In_Place`: an existing regular file opened for writing over what it
   holds**, refusing a link, a folder and a path that names nothing.
 
